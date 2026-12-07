@@ -1,7 +1,9 @@
 /**
  * CALLIGRAPHY ARCHIMEDES (G1522)
- * Application Entry Point — Milestone 01
+ * Application Entry Point — Milestone 02
  */
+
+import { Renderer } from './systems/Renderer.js';
 
 const GAME_META = Object.freeze({
   title: 'CALLIGRAPHY ARCHIMEDES',
@@ -23,13 +25,14 @@ const PALETTE = Object.freeze({
 });
 
 /**
- * Draws the initial parchment studio loading/ready screen onto the 2D canvas.
+ * Draws the parchment studio stage onto the 2D canvas.
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} width
  * @param {number} height
- * @param {string} statusLabel
+ * @param {number} elapsed
+ * @param {number} fps
  */
-function renderInitialStage(ctx, width, height, statusLabel) {
+function renderStage(ctx, width, height, elapsed, fps) {
   ctx.save();
 
   // Warm aged-paper background gradient
@@ -86,16 +89,22 @@ function renderInitialStage(ctx, width, height, statusLabel) {
     ctx.fill();
   }
 
-  // Central ink emblem (stylized Archimedes spiral motif)
+  // Central rotating Archimedes spiral emblem (delta-time driven)
   const centerX = width * 0.5;
   const centerY = height * 0.42;
+  const spiralOriginY = centerY - 64;
+  const rotationPhase = elapsed * 0.65;
+
+  ctx.save();
+  ctx.translate(centerX, spiralOriginY);
+  ctx.rotate(rotationPhase);
   ctx.strokeStyle = PALETTE.waterBlue;
   ctx.lineWidth = 3;
   ctx.beginPath();
   for (let t = 0; t <= Math.PI * 4.5; t += 0.1) {
     const r = 4 + t * 3.4;
-    const x = centerX + Math.cos(t) * r;
-    const y = centerY - 64 + Math.sin(t) * r;
+    const x = Math.cos(t) * r;
+    const y = Math.sin(t) * r;
     if (t === 0) {
       ctx.moveTo(x, y);
     } else {
@@ -103,6 +112,7 @@ function renderInitialStage(ctx, width, height, statusLabel) {
     }
   }
   ctx.stroke();
+  ctx.restore();
 
   // Title typography
   ctx.textAlign = 'center';
@@ -129,10 +139,11 @@ function renderInitialStage(ctx, width, height, statusLabel) {
   ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
   ctx.fillText(`GAME ID: ${GAME_META.gameId}`, centerX, centerY + 136);
 
-  // Initialization status badge
+  // Engine status & frame telemetry
   ctx.fillStyle = PALETTE.waterBlue;
-  ctx.font = '16px Georgia, "Palatino Linotype", serif';
-  ctx.fillText(statusLabel, centerX, height - 86);
+  ctx.font = '15px Georgia, "Palatino Linotype", serif';
+  const fpsLabel = fps > 0 ? `${fps} FPS` : 'Stabilizing…';
+  ctx.fillText(`Canvas Rendering Engine Active • ${fpsLabel}`, centerX, height - 86);
 
   ctx.restore();
 }
@@ -148,20 +159,29 @@ function initializeApplication() {
     throw new Error('Initialization failed: #game-canvas element not found.');
   }
 
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    throw new Error('Initialization failed: 2D rendering context unavailable.');
-  }
+  const renderer = new Renderer(canvas, {
+    logicalWidth: GAME_META.logicalWidth,
+    logicalHeight: GAME_META.logicalHeight,
+    maxDeltaSeconds: 0.05,
+    maxPixelRatio: 2
+  });
 
-  canvas.width = GAME_META.logicalWidth;
-  canvas.height = GAME_META.logicalHeight;
-
-  renderInitialStage(
-    ctx,
-    canvas.width,
-    canvas.height,
-    'Parchment Studio Initialized — Ready for Engine Setup'
+  renderer.setCallbacks(
+    (_dt, _elapsed) => {
+      // Frame update hook ready for game state & simulation in upcoming milestones.
+    },
+    (ctx, _dt, elapsed) => {
+      renderStage(
+        ctx,
+        renderer.logicalWidth,
+        renderer.logicalHeight,
+        elapsed,
+        renderer.fps
+      );
+    }
   );
+
+  renderer.start();
 
   if (loadingBanner) {
     window.requestAnimationFrame(() => {
@@ -170,8 +190,10 @@ function initializeApplication() {
   }
 
   console.info(
-    `[${GAME_META.gameId}] ${GAME_META.title} initialized (${canvas.width}x${canvas.height}).`
+    `[${GAME_META.gameId}] ${GAME_META.title} rendering engine started (${renderer.logicalWidth}x${renderer.logicalHeight}, DPR ${renderer.pixelRatio}).`
   );
+
+  return renderer;
 }
 
 if (document.readyState === 'loading') {
