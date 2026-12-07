@@ -272,11 +272,19 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
         );
       }
 
-      // Objective bar at bottom of studio
+      // Objective & controls bar at bottom of studio
       ctx.textAlign = 'center';
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.font = 'italic 14px Georgia, "Palatino Linotype", serif';
-      ctx.fillText(lvl.objectiveText, width * 0.5, height - 54);
+      ctx.fillText(lvl.objectiveText, width * 0.5, height - 66);
+
+      ctx.fillStyle = PALETTE.mutedBrown;
+      ctx.font = '12px Georgia, "Palatino Linotype", serif';
+      ctx.fillText(
+        'Controls: [Click/Tab] Select Screw • [A/D or ←/→] Rotate • [W/S or ↑/↓] Align • [P] Pause • [R] Restart',
+        width * 0.5,
+        height - 46
+      );
     }
 
     ctx.textAlign = 'right';
@@ -295,6 +303,20 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
             : PALETTE.mutedBrown;
       ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
       ctx.fillText(`TEMP: ${tempInfo.celsius}°C • ${tempInfo.label}`, width - 56, 84);
+
+      // Compact thermal gauge bar
+      const barW = 140;
+      const barH = 6;
+      const barX = width - 56 - barW;
+      const barY = 98;
+      ctx.fillStyle = 'rgba(92, 71, 56, 0.2)';
+      ctx.fillRect(barX, barY, barW, barH);
+      const norm = (tempInfo.value + 1) * 0.5;
+      ctx.fillStyle = tempInfo.value >= 0 ? '#b85c24' : PALETTE.waterBlue;
+      ctx.fillRect(barX, barY, barW * norm, barH);
+      ctx.strokeStyle = PALETTE.inkBlack;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(barX, barY, barW, barH);
     } else {
       ctx.fillStyle = PALETTE.mutedBrown;
       ctx.font = '13px Georgia, "Palatino Linotype", serif';

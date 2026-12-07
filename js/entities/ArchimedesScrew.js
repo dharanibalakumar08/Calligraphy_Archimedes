@@ -304,6 +304,17 @@ export class ArchimedesScrew {
     ctx.lineWidth = 2;
     ctx.stroke();
 
+    // Directional lift indicator arc near pivot (CW vs CCW)
+    ctx.strokeStyle = this.isAligned ? palette.waterBlue : palette.mutedBrown;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    if (this.liftSpinSign > 0) {
+      ctx.arc(0, 0, 16, -0.9, 0.9);
+    } else {
+      ctx.arc(0, 0, 16, Math.PI - 0.9, Math.PI + 0.9);
+    }
+    ctx.stroke();
+
     ctx.restore();
   }
 }
