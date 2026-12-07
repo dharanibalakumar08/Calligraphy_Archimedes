@@ -8,6 +8,7 @@ import { Renderer } from './systems/Renderer.js';
 import { GameState, GAME_STATES } from './systems/GameState.js';
 import { InputManager } from './systems/InputManager.js';
 import { ParchmentStudio } from './environment/ParchmentStudio.js';
+import { EnvironmentAnimator } from './environment/EnvironmentAnimator.js';
 
 const GAME_META = GameConfig.meta;
 const PALETTE = GameConfig.palette;
@@ -148,7 +149,7 @@ function renderStateOverlay(ctx, width, height, heading, subtext, accentColor) {
  * @param {ParchmentStudio} studio
  * @param {number} elapsed
  */
-function renderStage(ctx, renderer, gameState, studio, elapsed) {
+function renderStage(ctx, renderer, gameState, studio, animator, elapsed) {
   const width = renderer.logicalWidth;
   const height = renderer.logicalHeight;
 
@@ -158,6 +159,7 @@ function renderStage(ctx, renderer, gameState, studio, elapsed) {
   if (state === GAME_STATES.LOADING || state === GAME_STATES.MENU) {
     studio.renderBackdrop(ctx, 0);
     studio.renderScrollBorders(ctx);
+    animator.renderAtmosphere(ctx);
 
     const centerX = width * 0.5;
     const centerY = height * 0.42;
@@ -191,7 +193,9 @@ function renderStage(ctx, renderer, gameState, studio, elapsed) {
       : 'Press SPACE or ENTER to Enter Training Studio';
     ctx.fillText(prompt, centerX, height - 86);
   } else {
-    studio.render(ctx, { showDraftingGrid: true, temperatureValue: 0 });
+    studio.render(ctx, { showDraftingGrid: true, temperatureValue: animator.temperatureValue });
+    animator.renderChannelRipples(ctx, studio.channels);
+    animator.renderAtmosphere(ctx);
 
     // Active studio workspace header
     ctx.textAlign = 'left';
@@ -270,6 +274,11 @@ function initializeApplication() {
       { x: 505, y: 425, radius: 18 }
     ]
   });
+  const animator = new EnvironmentAnimator({
+    width: GameConfig.canvas.logicalWidth,
+    height: GameConfig.canvas.logicalHeight,
+    particleCount: 28
+  });
   const renderer = new Renderer(canvas, {
     logicalWidth: GameConfig.canvas.logicalWidth,
     logicalHeight: GameConfig.canvas.logicalHeight,
@@ -282,6 +291,7 @@ function initializeApplication() {
   renderer.setCallbacks(
     (dt, _elapsed) => {
       gameState.update(dt);
+      animator.update(dt, 0);
 
       if (gameState.current === GAME_STATES.MENU) {
         if (input.wasKeyPressed('Space') || input.wasKeyPressed('Enter')) {
@@ -296,7 +306,7 @@ function initializeApplication() {
       input.endFrame();
     },
     (ctx, _dt, elapsed) => {
-      renderStage(ctx, renderer, gameState, studio, elapsed);
+      renderStage(ctx, renderer, gameState, studio, animator, elapsed);
     }
   );
 
