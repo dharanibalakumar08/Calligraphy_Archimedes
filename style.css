@@ -1,0 +1,119 @@
+:root {
+  --parchment-light: #f4e8cf;
+  --parchment-base: #ead8b4;
+  --parchment-shadow: #d5bc8d;
+  --ink-black: #1e1915;
+  --ink-soft: #3a3028;
+  --water-blue: #2b6d8c;
+  --antique-bronze: #9c7438;
+  --muted-brown: #5c4738;
+  --studio-backdrop: #17120e;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--studio-backdrop);
+  background-image: radial-gradient(
+    circle at 50% 45%,
+    #2a2018 0%,
+    #17120e 70%,
+    #0e0b08 100%
+  );
+  color: var(--ink-black);
+  font-family: "Georgia", "Palatino Linotype", "Book Antiqua", serif;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+#studio-viewport {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+#canvas-frame {
+  position: relative;
+  width: min(1280px, 100%);
+  aspect-ratio: 16 / 9;
+  max-height: calc(100vh - 40px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--antique-bronze);
+  border-radius: 6px;
+  background-color: var(--parchment-base);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(156, 116, 56, 0.35),
+    inset 0 0 28px rgba(92, 71, 56, 0.25);
+  overflow: hidden;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-color: var(--parchment-light);
+}
+
+#loading-banner {
+  position: absolute;
+  bottom: 18px;
+  right: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border: 1px solid var(--antique-bronze);
+  border-radius: 4px;
+  background-color: rgba(244, 232, 207, 0.92);
+  color: var(--ink-black);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 12px rgba(30, 25, 21, 0.2);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+  pointer-events: none;
+}
+
+#loading-banner.is-ready {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.loading-seal {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 1px solid var(--muted-brown);
+  border-radius: 3px;
+  background-color: var(--antique-bronze);
+  color: var(--parchment-light);
+  font-size: 0.72rem;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+}
+
+.noscript-notice {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background-color: var(--parchment-base);
+  color: var(--ink-black);
+  font-size: 1.1rem;
+  padding: 24px;
+  text-align: center;
+}
