@@ -313,8 +313,8 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
       );
     } else if (state === GAME_STATES.WIN) {
       const nextHint = levelManager.hasNextLevel()
-        ? 'Press SPACE or N for Next Level • R to Replay • L for Scrolls'
-        : 'Press R to Replay • L for Campaign Scrolls';
+        ? 'SPACE / N: Next Level • R: Replay • L: Scrolls • M: Menu'
+        : 'R: Replay • L: Campaign Scrolls • M: Menu';
       renderStateOverlay(
         ctx,
         width,
@@ -331,7 +331,7 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
         height,
         'DELIVERY LOST',
         gameState.statusMessage || 'Too many water parcels were lost before reaching the cistern.',
-        'Press R or SPACE to Restart Level • L for Campaign Scrolls',
+        'R / SPACE: Restart Level • L: Campaign Scrolls • M: Menu',
         PALETTE.mutedBrown
       );
     }
@@ -423,15 +423,19 @@ function initializeApplication() {
         );
 
         const status = levelManager.getObjectiveStatus();
-        if (status.isComplete) {
-          levelManager.markCurrentLevelComplete();
-          gameState.transition(GAME_STATES.WIN, {
-            message: `${lvl.name} Complete! (${status.delivered}/${status.required} delivered)`
-          });
-        } else if (status.isFailed) {
-          gameState.transition(GAME_STATES.LOSE, {
-            message: `Insufficient remaining parcels (${status.delivered}/${status.required} delivered).`
-          });
+        if (!lvl.resultLocked) {
+          if (status.isComplete) {
+            lvl.resultLocked = true;
+            levelManager.markCurrentLevelComplete();
+            gameState.transition(GAME_STATES.WIN, {
+              message: `${lvl.name} Complete! (${status.delivered}/${status.required} in ${gameState.stateElapsed.toFixed(1)}s)`
+            });
+          } else if (status.isFailed) {
+            lvl.resultLocked = true;
+            gameState.transition(GAME_STATES.LOSE, {
+              message: `Route failed: ${status.delivered}/${status.required} delivered, ${status.lostParcels} lost.`
+            });
+          }
         }
       }
 
@@ -468,12 +472,16 @@ function initializeApplication() {
           startLevel(levelManager.currentIndex);
         } else if (input.wasKeyPressed('KeyL')) {
           gameState.transition(GAME_STATES.LEVEL_SELECT);
+        } else if (input.wasKeyPressed('KeyM')) {
+          gameState.transition(GAME_STATES.MENU);
         }
       } else if (gameState.current === GAME_STATES.LOSE) {
         if (input.wasKeyPressed('KeyR') || input.wasKeyPressed('Space')) {
           startLevel(levelManager.currentIndex);
         } else if (input.wasKeyPressed('KeyL')) {
           gameState.transition(GAME_STATES.LEVEL_SELECT);
+        } else if (input.wasKeyPressed('KeyM')) {
+          gameState.transition(GAME_STATES.MENU);
         }
       }
 

@@ -147,7 +147,8 @@ export class LevelManager {
       parcels: [],
       spawner,
       lostCount: 0,
-      deliveredCount: 0
+      deliveredCount: 0,
+      resultLocked: false
     };
 
     return this._activeLevel;
@@ -158,6 +159,13 @@ export class LevelManager {
    * @returns {Object}
    */
   resetCurrentLevel() {
+    if (this._activeLevel && Array.isArray(this._activeLevel.hazards)) {
+      for (const hazard of this._activeLevel.hazards) {
+        if (typeof hazard.reset === 'function') {
+          hazard.reset();
+        }
+      }
+    }
     return this.loadLevel(this._currentIndex);
   }
 
