@@ -1,9 +1,10 @@
 /**
  * CALLIGRAPHY ARCHIMEDES (G1522)
- * Application Entry Point — Milestone 02
+ * Application Entry Point — Milestone 03
  */
 
 import { Renderer } from './systems/Renderer.js';
+import { GameState, GAME_STATES } from './systems/GameState.js';
 
 const GAME_META = Object.freeze({
   title: 'CALLIGRAPHY ARCHIMEDES',
@@ -25,17 +26,12 @@ const PALETTE = Object.freeze({
 });
 
 /**
- * Draws the parchment studio stage onto the 2D canvas.
+ * Draws the parchment studio backdrop and border frame.
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} width
  * @param {number} height
- * @param {number} elapsed
- * @param {number} fps
  */
-function renderStage(ctx, width, height, elapsed, fps) {
-  ctx.save();
-
-  // Warm aged-paper background gradient
+function renderParchmentBackdrop(ctx, width, height) {
   const bgGradient = ctx.createRadialGradient(
     width * 0.5,
     height * 0.45,
@@ -51,7 +47,6 @@ function renderStage(ctx, width, height, elapsed, fps) {
   ctx.fillStyle = bgGradient;
   ctx.fillRect(0, 0, width, height);
 
-  // Outer calligraphy ink & bronze border
   const margin = 28;
   ctx.strokeStyle = PALETTE.antiqueBronze;
   ctx.lineWidth = 3;
@@ -67,7 +62,6 @@ function renderStage(ctx, width, height, elapsed, fps) {
     height - innerMargin * 2
   );
 
-  // Corner ink flourishes
   const corners = [
     [innerMargin, innerMargin, 1, 1],
     [width - innerMargin, innerMargin, -1, 1],
@@ -88,15 +82,18 @@ function renderStage(ctx, width, height, elapsed, fps) {
     ctx.fillStyle = PALETTE.antiqueBronze;
     ctx.fill();
   }
+}
 
-  // Central rotating Archimedes spiral emblem (delta-time driven)
-  const centerX = width * 0.5;
-  const centerY = height * 0.42;
-  const spiralOriginY = centerY - 64;
-  const rotationPhase = elapsed * 0.65;
-
+/**
+ * Draws the rotating Archimedes spiral emblem.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} cx
+ * @param {number} cy
+ * @param {number} rotationPhase
+ */
+function renderSpiralEmblem(ctx, cx, cy, rotationPhase) {
   ctx.save();
-  ctx.translate(centerX, spiralOriginY);
+  ctx.translate(cx, cy);
   ctx.rotate(rotationPhase);
   ctx.strokeStyle = PALETTE.waterBlue;
   ctx.lineWidth = 3;
@@ -113,37 +110,144 @@ function renderStage(ctx, width, height, elapsed, fps) {
   }
   ctx.stroke();
   ctx.restore();
+}
 
-  // Title typography
+/**
+ * Draws a centered parchment modal panel for overlay states (Paused, Win, Lose).
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} width
+ * @param {number} height
+ * @param {string} heading
+ * @param {string} subtext
+ * @param {string} accentColor
+ */
+function renderStateOverlay(ctx, width, height, heading, subtext, accentColor) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(30, 25, 21, 0.42)';
+  ctx.fillRect(0, 0, width, height);
+
+  const boxW = 540;
+  const boxH = 220;
+  const boxX = (width - boxW) * 0.5;
+  const boxY = (height - boxH) * 0.5;
+
+  ctx.fillStyle = PALETTE.parchmentLight;
+  ctx.fillRect(boxX, boxY, boxW, boxH);
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+  ctx.strokeStyle = PALETTE.inkBlack;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(boxX + 8, boxY + 8, boxW - 16, boxH - 16);
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  ctx.fillStyle = accentColor;
+  ctx.font = 'bold 34px Georgia, "Palatino Linotype", serif';
+  ctx.fillText(heading, width * 0.5, boxY + 82);
 
-  ctx.fillStyle = PALETTE.inkBlack;
-  ctx.font = 'bold 46px Georgia, "Palatino Linotype", serif';
-  ctx.fillText(GAME_META.title, centerX, centerY + 38);
-
-  // Decorative ink divider
-  ctx.strokeStyle = PALETTE.antiqueBronze;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(centerX - 180, centerY + 74);
-  ctx.lineTo(centerX + 180, centerY + 74);
-  ctx.stroke();
-
-  // Subtitle & Game ID
   ctx.fillStyle = PALETTE.inkSoft;
-  ctx.font = 'italic 20px Georgia, "Palatino Linotype", serif';
-  ctx.fillText(GAME_META.subtitle, centerX, centerY + 104);
+  ctx.font = '18px Georgia, "Palatino Linotype", serif';
+  ctx.fillText(subtext, width * 0.5, boxY + 138);
+  ctx.restore();
+}
 
-  ctx.fillStyle = PALETTE.mutedBrown;
-  ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
-  ctx.fillText(`GAME ID: ${GAME_META.gameId}`, centerX, centerY + 136);
+/**
+ * Draws the active view based on GameState.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Renderer} renderer
+ * @param {GameState} gameState
+ * @param {number} elapsed
+ */
+function renderStage(ctx, renderer, gameState, elapsed) {
+  const width = renderer.logicalWidth;
+  const height = renderer.logicalHeight;
 
-  // Engine status & frame telemetry
-  ctx.fillStyle = PALETTE.waterBlue;
-  ctx.font = '15px Georgia, "Palatino Linotype", serif';
-  const fpsLabel = fps > 0 ? `${fps} FPS` : 'Stabilizing…';
-  ctx.fillText(`Canvas Rendering Engine Active • ${fpsLabel}`, centerX, height - 86);
+  ctx.save();
+  renderParchmentBackdrop(ctx, width, height);
+
+  const centerX = width * 0.5;
+  const centerY = height * 0.42;
+  const state = gameState.current;
+
+  if (state === GAME_STATES.LOADING || state === GAME_STATES.MENU) {
+    renderSpiralEmblem(ctx, centerX, centerY - 64, elapsed * 0.65);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = PALETTE.inkBlack;
+    ctx.font = 'bold 46px Georgia, "Palatino Linotype", serif';
+    ctx.fillText(GAME_META.title, centerX, centerY + 38);
+
+    ctx.strokeStyle = PALETTE.antiqueBronze;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(centerX - 180, centerY + 74);
+    ctx.lineTo(centerX + 180, centerY + 74);
+    ctx.stroke();
+
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.font = 'italic 20px Georgia, "Palatino Linotype", serif';
+    ctx.fillText(GAME_META.subtitle, centerX, centerY + 104);
+
+    ctx.fillStyle = PALETTE.mutedBrown;
+    ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
+    ctx.fillText(`GAME ID: ${GAME_META.gameId}`, centerX, centerY + 136);
+
+    ctx.fillStyle = PALETTE.waterBlue;
+    ctx.font = '16px Georgia, "Palatino Linotype", serif';
+    const prompt = state === GAME_STATES.LOADING
+      ? 'Preparing Parchment Studio…'
+      : 'Studio Ready • State: MENU';
+    ctx.fillText(prompt, centerX, height - 86);
+  } else {
+    // Active studio workspace header
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = PALETTE.inkBlack;
+    ctx.font = 'bold 20px Georgia, "Palatino Linotype", serif';
+    ctx.fillText(
+      `${GAME_META.title} — Level ${gameState.currentLevelIndex}`,
+      56,
+      64
+    );
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = PALETTE.mutedBrown;
+    ctx.font = '15px Georgia, "Palatino Linotype", serif';
+    const fpsText = renderer.fps > 0 ? `${renderer.fps} FPS` : 'Stabilizing…';
+    ctx.fillText(`STATE: ${state} • ${fpsText}`, width - 56, 64);
+
+    if (state === GAME_STATES.PAUSED) {
+      renderStateOverlay(
+        ctx,
+        width,
+        height,
+        'STUDIO PAUSED',
+        gameState.statusMessage || 'Resume to continue operating the Archimedes rigs.',
+        PALETTE.antiqueBronze
+      );
+    } else if (state === GAME_STATES.WIN) {
+      renderStateOverlay(
+        ctx,
+        width,
+        height,
+        'CISTERN FILLED',
+        gameState.statusMessage || 'Water parcels delivered successfully.',
+        PALETTE.waterBlue
+      );
+    } else if (state === GAME_STATES.LOSE) {
+      renderStateOverlay(
+        ctx,
+        width,
+        height,
+        'INK OBSTRUCTION',
+        gameState.statusMessage || 'The water route was lost. Restart the studio.',
+        PALETTE.mutedBrown
+      );
+    }
+  }
 
   ctx.restore();
 }
@@ -159,6 +263,7 @@ function initializeApplication() {
     throw new Error('Initialization failed: #game-canvas element not found.');
   }
 
+  const gameState = new GameState(GAME_STATES.LOADING);
   const renderer = new Renderer(canvas, {
     logicalWidth: GAME_META.logicalWidth,
     logicalHeight: GAME_META.logicalHeight,
@@ -167,21 +272,16 @@ function initializeApplication() {
   });
 
   renderer.setCallbacks(
-    (_dt, _elapsed) => {
-      // Frame update hook ready for game state & simulation in upcoming milestones.
+    (dt, _elapsed) => {
+      gameState.update(dt);
     },
     (ctx, _dt, elapsed) => {
-      renderStage(
-        ctx,
-        renderer.logicalWidth,
-        renderer.logicalHeight,
-        elapsed,
-        renderer.fps
-      );
+      renderStage(ctx, renderer, gameState, elapsed);
     }
   );
 
   renderer.start();
+  gameState.transition(GAME_STATES.MENU, { message: 'Studio Ready' });
 
   if (loadingBanner) {
     window.requestAnimationFrame(() => {
@@ -190,10 +290,10 @@ function initializeApplication() {
   }
 
   console.info(
-    `[${GAME_META.gameId}] ${GAME_META.title} rendering engine started (${renderer.logicalWidth}x${renderer.logicalHeight}, DPR ${renderer.pixelRatio}).`
+    `[${GAME_META.gameId}] ${GAME_META.title} initialized in state ${gameState.current}.`
   );
 
-  return renderer;
+  return { renderer, gameState };
 }
 
 if (document.readyState === 'loading') {
