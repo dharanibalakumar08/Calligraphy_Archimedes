@@ -7,6 +7,7 @@ import { GameConfig } from './config/GameConfig.js';
 import { Renderer } from './systems/Renderer.js';
 import { GameState, GAME_STATES } from './systems/GameState.js';
 import { InputManager } from './systems/InputManager.js';
+import { ParchmentStudio } from './environment/ParchmentStudio.js';
 
 const GAME_META = GameConfig.meta;
 const PALETTE = GameConfig.palette;
@@ -144,20 +145,22 @@ function renderStateOverlay(ctx, width, height, heading, subtext, accentColor) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {Renderer} renderer
  * @param {GameState} gameState
+ * @param {ParchmentStudio} studio
  * @param {number} elapsed
  */
-function renderStage(ctx, renderer, gameState, elapsed) {
+function renderStage(ctx, renderer, gameState, studio, elapsed) {
   const width = renderer.logicalWidth;
   const height = renderer.logicalHeight;
 
   ctx.save();
-  renderParchmentBackdrop(ctx, width, height);
-
-  const centerX = width * 0.5;
-  const centerY = height * 0.42;
   const state = gameState.current;
 
   if (state === GAME_STATES.LOADING || state === GAME_STATES.MENU) {
+    studio.renderBackdrop(ctx, 0);
+    studio.renderScrollBorders(ctx);
+
+    const centerX = width * 0.5;
+    const centerY = height * 0.42;
     renderSpiralEmblem(ctx, centerX, centerY - 64, elapsed * 0.65);
 
     ctx.textAlign = 'center';
@@ -188,6 +191,8 @@ function renderStage(ctx, renderer, gameState, elapsed) {
       : 'Press SPACE or ENTER to Enter Training Studio';
     ctx.fillText(prompt, centerX, height - 86);
   } else {
+    studio.render(ctx, { showDraftingGrid: true, temperatureValue: 0 });
+
     // Active studio workspace header
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -250,6 +255,21 @@ function initializeApplication() {
   }
 
   const gameState = new GameState(GAME_STATES.LOADING);
+  const studio = new ParchmentStudio({
+    width: GameConfig.canvas.logicalWidth,
+    height: GameConfig.canvas.logicalHeight,
+    channels: [
+      { x1: 210, y1: 540, x2: 390, y2: 540, width: 24 },
+      { x1: 620, y1: 310, x2: 960, y2: 260, width: 24 }
+    ],
+    cisterns: [
+      { type: 'source', x: 110, y: 495, width: 100, height: 85, capacity: 4, filled: 4, label: 'SOURCE BASIN' },
+      { type: 'target', x: 960, y: 195, width: 130, height: 100, capacity: 3, filled: 0, label: 'UPPER CISTERN' }
+    ],
+    mounts: [
+      { x: 505, y: 425, radius: 18 }
+    ]
+  });
   const renderer = new Renderer(canvas, {
     logicalWidth: GameConfig.canvas.logicalWidth,
     logicalHeight: GameConfig.canvas.logicalHeight,
@@ -276,7 +296,7 @@ function initializeApplication() {
       input.endFrame();
     },
     (ctx, _dt, elapsed) => {
-      renderStage(ctx, renderer, gameState, elapsed);
+      renderStage(ctx, renderer, gameState, studio, elapsed);
     }
   );
 
