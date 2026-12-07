@@ -16,6 +16,7 @@ import { ParchmentStudio } from './environment/ParchmentStudio.js';
 import { EnvironmentAnimator } from './environment/EnvironmentAnimator.js';
 import { TemperatureSystem, TEMPERATURE_PHASES } from './environment/TemperatureSystem.js';
 import { LevelManager, LEVEL_CATALOG } from './levels/LevelManager.js';
+import { Level0, TRAINING_STEPS } from './levels/Level0.js';
 import { Level1 } from './levels/Level1.js';
 import { Level2 } from './levels/Level2.js';
 
@@ -111,7 +112,7 @@ function renderLevelSelect(ctx, width, height, levelManager) {
 
   ctx.fillStyle = PALETTE.inkSoft;
   ctx.font = 'italic 16px Georgia, "Palatino Linotype", serif';
-  ctx.fillText('Press 1 or 2 to launch an unlocked studio • Press ESC for Menu', width * 0.5, 146);
+  ctx.fillText('Press 0–4 to launch an unlocked studio • Press ESC for Menu', width * 0.5, 146);
 
   const cardW = 680;
   const cardH = 68;
@@ -212,7 +213,7 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
     ctx.font = '16px Georgia, "Palatino Linotype", serif';
     const prompt = state === GAME_STATES.LOADING
       ? 'Preparing Parchment Studio…'
-      : 'Press SPACE to Start Level 1 • Press L for Campaign Scrolls';
+      : 'Press SPACE for Level 1 • T for Training Studio • L for Campaign Scrolls';
     ctx.fillText(prompt, centerX, height - 86);
   } else if (state === GAME_STATES.LEVEL_SELECT) {
     studio.renderBackdrop(ctx, 0);
@@ -285,6 +286,45 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
         width * 0.5,
         height - 46
       );
+
+      // Interactive Training Studio banner & highlight ring
+      if (lvl.isTutorial && typeof lvl.tutorialStepIndex === 'number') {
+        const step = TRAINING_STEPS[Math.min(lvl.tutorialStepIndex, TRAINING_STEPS.length - 1)];
+        if (step) {
+          if (step.highlight) {
+            const pulse = 0.5 + 0.5 * Math.sin(elapsed * 4.5);
+            ctx.save();
+            ctx.strokeStyle = `rgba(43, 109, 140, ${0.45 + pulse * 0.4})`;
+            ctx.lineWidth = 3;
+            ctx.setLineDash([8, 5]);
+            ctx.beginPath();
+            ctx.arc(step.highlight.x, step.highlight.y, step.highlight.radius + pulse * 6, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.save();
+          const boxW = 660;
+          const boxH = 58;
+          const boxX = (width - boxW) * 0.5;
+          const boxY = 120;
+          ctx.fillStyle = 'rgba(244, 232, 207, 0.94)';
+          ctx.fillRect(boxX, boxY, boxW, boxH);
+          ctx.strokeStyle = PALETTE.waterBlue;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+          ctx.textAlign = 'center';
+          ctx.fillStyle = PALETTE.waterBlue;
+          ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
+          ctx.fillText(`${step.title} (${lvl.tutorialStepIndex + 1}/${TRAINING_STEPS.length})`, width * 0.5, boxY + 19);
+
+          ctx.fillStyle = PALETTE.inkBlack;
+          ctx.font = '13px Georgia, "Palatino Linotype", serif';
+          ctx.fillText(step.instruction, width * 0.5, boxY + 41);
+          ctx.restore();
+        }
+      }
     }
 
     ctx.textAlign = 'right';
@@ -385,7 +425,7 @@ function initializeApplication() {
   });
   const temperature = new TemperatureSystem();
   const levelManager = new LevelManager({
-    levelDefinitions: [Level1, Level2]
+    levelDefinitions: [Level0, Level1, Level2]
   });
 
   const renderer = new Renderer(canvas, {
@@ -412,6 +452,9 @@ function initializeApplication() {
     input.setSelectables(lvl.screws);
     input.select(lvl.screws[0]?.id ?? null);
     const targetMode = lvl.isTutorial ? GAME_STATES.TRAINING : GAME_STATES.PLAYING;
+    if (lvl.isTutorial) {
+      lvl.tutorialStepIndex = 0;
+    }
     gameState.transition(targetMode, { levelIndex: lvl.index });
     return true;
   };
@@ -445,6 +488,20 @@ function initializeApplication() {
         );
 
         const status = levelManager.getObjectiveStatus();
+        if (lvl.isTutorial && typeof lvl.tutorialStepIndex === 'number') {
+          const step = TRAINING_STEPS[lvl.tutorialStepIndex];
+          if (step && step.check({
+            selectedScrew: lvl.screws.find((s) => s.id === input.selectedId) || lvl.screws[0],
+            pointerClicked: input.pointer.justPressed,
+            elapsed: gameState.stateElapsed,
+            parcels: lvl.parcels,
+            delivered: status.delivered
+          })) {
+            if (lvl.tutorialStepIndex < TRAINING_STEPS.length - 1) {
+              lvl.tutorialStepIndex += 1;
+            }
+          }
+        }
         if (!lvl.resultLocked) {
           if (status.isComplete) {
             lvl.resultLocked = true;
@@ -466,12 +523,16 @@ function initializeApplication() {
       if (gameState.current === GAME_STATES.MENU) {
         if (input.wasKeyPressed('Space') || input.wasKeyPressed('Enter')) {
           startLevel(1);
+        } else if (input.wasKeyPressed('KeyT')) {
+          startLevel(0);
         } else if (input.wasKeyPressed('KeyL')) {
           gameState.transition(GAME_STATES.LEVEL_SELECT);
         }
       } else if (gameState.current === GAME_STATES.LEVEL_SELECT) {
         if (input.wasKeyPressed('Escape') || input.wasKeyPressed('KeyM')) {
           gameState.transition(GAME_STATES.MENU);
+        } else if (input.wasKeyPressed('Digit0')) {
+          startLevel(0);
         } else if (input.wasKeyPressed('Digit1')) {
           startLevel(1);
         } else if (input.wasKeyPressed('Digit2')) {
