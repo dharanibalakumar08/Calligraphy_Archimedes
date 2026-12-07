@@ -3,28 +3,13 @@
  * Application Entry Point — Milestone 03
  */
 
+import { GameConfig } from './config/GameConfig.js';
 import { Renderer } from './systems/Renderer.js';
 import { GameState, GAME_STATES } from './systems/GameState.js';
 import { InputManager } from './systems/InputManager.js';
 
-const GAME_META = Object.freeze({
-  title: 'CALLIGRAPHY ARCHIMEDES',
-  gameId: 'G1522',
-  subtitle: 'Ink-Stroke Archimedes Physics Puzzle',
-  logicalWidth: 1280,
-  logicalHeight: 720
-});
-
-const PALETTE = Object.freeze({
-  parchmentLight: '#f4e8cf',
-  parchmentBase: '#ead8b4',
-  parchmentEdge: '#d2b786',
-  inkBlack: '#1e1915',
-  inkSoft: '#4a3d33',
-  waterBlue: '#2b6d8c',
-  antiqueBronze: '#9c7438',
-  mutedBrown: '#5c4738'
-});
+const GAME_META = GameConfig.meta;
+const PALETTE = GameConfig.palette;
 
 /**
  * Draws the parchment studio backdrop and border frame.
@@ -266,10 +251,10 @@ function initializeApplication() {
 
   const gameState = new GameState(GAME_STATES.LOADING);
   const renderer = new Renderer(canvas, {
-    logicalWidth: GAME_META.logicalWidth,
-    logicalHeight: GAME_META.logicalHeight,
-    maxDeltaSeconds: 0.05,
-    maxPixelRatio: 2
+    logicalWidth: GameConfig.canvas.logicalWidth,
+    logicalHeight: GameConfig.canvas.logicalHeight,
+    maxDeltaSeconds: GameConfig.canvas.maxDeltaSeconds,
+    maxPixelRatio: GameConfig.canvas.maxPixelRatio
   });
   const input = new InputManager(canvas, (cx, cy) => renderer.clientToLogical(cx, cy));
   input.attach();
