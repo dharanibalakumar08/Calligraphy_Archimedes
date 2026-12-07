@@ -9,6 +9,7 @@ import { GameState, GAME_STATES } from './systems/GameState.js';
 import { InputManager } from './systems/InputManager.js';
 import { ParchmentStudio } from './environment/ParchmentStudio.js';
 import { EnvironmentAnimator } from './environment/EnvironmentAnimator.js';
+import { ArchimedesScrew } from './entities/ArchimedesScrew.js';
 
 const GAME_META = GameConfig.meta;
 const PALETTE = GameConfig.palette;
@@ -149,7 +150,7 @@ function renderStateOverlay(ctx, width, height, heading, subtext, accentColor) {
  * @param {ParchmentStudio} studio
  * @param {number} elapsed
  */
-function renderStage(ctx, renderer, gameState, studio, animator, elapsed) {
+function renderStage(ctx, renderer, gameState, studio, animator, screws, input, elapsed) {
   const width = renderer.logicalWidth;
   const height = renderer.logicalHeight;
 
@@ -195,6 +196,14 @@ function renderStage(ctx, renderer, gameState, studio, animator, elapsed) {
   } else {
     studio.render(ctx, { showDraftingGrid: true, temperatureValue: animator.temperatureValue });
     animator.renderChannelRipples(ctx, studio.channels);
+
+    for (const screw of screws) {
+      screw.render(ctx, {
+        isSelected: input.selectedId === screw.id,
+        isHovered: input.hoveredId === screw.id
+      });
+    }
+
     animator.renderAtmosphere(ctx);
 
     // Active studio workspace header
@@ -279,6 +288,18 @@ function initializeApplication() {
     height: GameConfig.canvas.logicalHeight,
     particleCount: 28
   });
+  const screws = [
+    new ArchimedesScrew({
+      id: 'screw-1',
+      x: 505,
+      y: 425,
+      length: 250,
+      radius: 26,
+      tiltAngle: -0.78,
+      targetAngle: -0.78,
+      label: 'Primary Auger'
+    })
+  ];
   const renderer = new Renderer(canvas, {
     logicalWidth: GameConfig.canvas.logicalWidth,
     logicalHeight: GameConfig.canvas.logicalHeight,
@@ -287,11 +308,18 @@ function initializeApplication() {
   });
   const input = new InputManager(canvas, (cx, cy) => renderer.clientToLogical(cx, cy));
   input.attach();
+  input.setSelectables(screws);
+  input.select('screw-1');
 
   renderer.setCallbacks(
     (dt, _elapsed) => {
       gameState.update(dt);
       animator.update(dt, 0);
+      if (gameState.isSimulating) {
+        for (const screw of screws) {
+          screw.update(dt);
+        }
+      }
 
       if (gameState.current === GAME_STATES.MENU) {
         if (input.wasKeyPressed('Space') || input.wasKeyPressed('Enter')) {
@@ -306,7 +334,7 @@ function initializeApplication() {
       input.endFrame();
     },
     (ctx, _dt, elapsed) => {
-      renderStage(ctx, renderer, gameState, studio, animator, elapsed);
+      renderStage(ctx, renderer, gameState, studio, animator, screws, input, elapsed);
     }
   );
 
