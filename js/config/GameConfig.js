@@ -80,6 +80,9 @@ export const GameConfig = Object.freeze({
     expansionSpeedMultiplier: 0.78, // thermal expansion tightens bronze clearances
     contractionSpeedMultiplier: 1.18, // contraction loosens clearances
     expansionPitchScale: 1.12,
-    contractionPitchScale: 0.9
+    contractionPitchScale: 0.9,
+    expansionLengthScale: 1.07,
+    contractionLengthScale: 0.94,
+    defaultThermalAlignmentDrift: 0.14 // rad shift at peak +/-1 temperature
   })
 });

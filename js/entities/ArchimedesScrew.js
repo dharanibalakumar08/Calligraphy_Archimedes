@@ -34,12 +34,14 @@ export class ArchimedesScrew {
     this.x = config.x ?? 500;
     this.y = config.y ?? 420;
 
-    this.length = config.length ?? screwCfg.defaultLength;
+    this.baseLength = config.length ?? screwCfg.defaultLength;
+    this.length = this.baseLength;
     this.radius = config.radius ?? screwCfg.defaultRadius;
     this.pitch = config.pitch ?? screwCfg.defaultPitch;
 
     this.tiltAngle = config.tiltAngle ?? -Math.PI / 4;
-    this.targetAngle = config.targetAngle ?? this.tiltAngle;
+    this.baseTargetAngle = config.targetAngle ?? this.tiltAngle;
+    this.targetAngle = this.baseTargetAngle;
     this.alignmentTolerance = config.alignmentTolerance ?? GameConfig.physics.alignmentToleranceRad;
 
     this.minAngle = config.minAngle ?? screwCfg.minAngle;
@@ -51,8 +53,12 @@ export class ArchimedesScrew {
     this.maxAngularSpeed = config.maxAngularSpeed ?? screwCfg.maxAngularSpeed;
     this.liftSpinSign = config.liftSpinSign === -1 ? -1 : 1;
 
+    this.thermalSensitivity = config.thermalSensitivity ?? 1.0;
+    this.thermalAlignmentDrift = config.thermalAlignmentDrift ?? GameConfig.temperature.defaultThermalAlignmentDrift;
+    this.thermalValue = 0;
     this.thermalPitchScale = 1;
     this.thermalSpeedScale = 1;
+    this.thermalLengthScale = 1;
     this.isAligned = false;
 
     this._recomputeAlignment();
@@ -118,6 +124,35 @@ export class ArchimedesScrew {
   }
 
   /**
+   * Applies ambient temperature (-1..+1) to mechanical length, pitch, spin clearance,
+   * and target alignment angle.
+   * @param {number} tempValue
+   */
+  applyTemperature(tempValue) {
+    const t = Math.max(-1, Math.min(1, tempValue)) * this.thermalSensitivity;
+    this.thermalValue = t;
+
+    const cfg = GameConfig.temperature;
+    if (t >= 0) {
+      this.thermalSpeedScale = 1 + (cfg.expansionSpeedMultiplier - 1) * t;
+      this.thermalPitchScale = 1 + (cfg.expansionPitchScale - 1) * t;
+      this.thermalLengthScale = 1 + (cfg.expansionLengthScale - 1) * t;
+    } else {
+      const k = -t;
+      this.thermalSpeedScale = 1 + (cfg.contractionSpeedMultiplier - 1) * k;
+      this.thermalPitchScale = 1 + (cfg.contractionPitchScale - 1) * k;
+      this.thermalLengthScale = 1 + (cfg.contractionLengthScale - 1) * k;
+    }
+
+    this.length = this.baseLength * this.thermalLengthScale;
+    this.targetAngle = Math.max(
+      this.minAngle,
+      Math.min(this.maxAngle, this.baseTargetAngle + t * this.thermalAlignmentDrift)
+    );
+    this._recomputeAlignment();
+  }
+
+  /**
    * Updates spin phase, tilt clamping, and alignment state.
    * @param {number} dt
    */
@@ -158,7 +193,33 @@ export class ArchimedesScrew {
 
     ctx.save();
     ctx.translate(this.x, this.y);
+
+    // Target alignment guide marker (world-space relative to pivot)
+    ctx.save();
+    ctx.rotate(this.targetAngle);
+    ctx.strokeStyle = this.isAligned
+      ? 'rgba(43, 109, 140, 0.45)'
+      : 'rgba(184, 92, 36, 0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(halfLen + 10, 0);
+    ctx.lineTo(halfLen + 26, 0);
+    ctx.stroke();
+    ctx.restore();
+
     ctx.rotate(this.tiltAngle);
+
+    // Thermal expansion/contraction aura around barrel
+    if (Math.abs(this.thermalValue) > 0.15) {
+      ctx.save();
+      ctx.strokeStyle = this.thermalValue > 0
+        ? `rgba(212, 134, 58, ${Math.abs(this.thermalValue) * 0.45})`
+        : `rgba(43, 109, 140, ${Math.abs(this.thermalValue) * 0.45})`;
+      ctx.lineWidth = 5;
+      ctx.strokeRect(-halfLen - 3, -r - 3, this.length + 6, r * 2 + 6);
+      ctx.restore();
+    }
 
     // Selection or hover halo
     if (isSelected || isHovered) {

@@ -299,8 +299,15 @@ export class PhysicsEngine {
     const subSteps = Math.max(1, this.subStepCount);
     const subDt = dt / subSteps;
 
+    const tempValue = world.temperature ? world.temperature.value : 0;
+
     for (let i = 0; i < subSteps; i += 1) {
       if (world.screws) {
+        for (const screw of world.screws) {
+          if (typeof screw.applyTemperature === 'function') {
+            screw.applyTemperature(tempValue);
+          }
+        }
         this.applyScrewControls(world.screws, world.input, subDt);
         for (const screw of world.screws) {
           screw.update(subDt);

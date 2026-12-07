@@ -396,6 +396,7 @@ function initializeApplication() {
             parcels,
             channels: studio.channels,
             cisterns: studio.cisterns,
+            temperature,
             input,
             onParcelDelivered: (_parcel, cistern) => {
               if (cistern.filled >= cistern.capacity) {
