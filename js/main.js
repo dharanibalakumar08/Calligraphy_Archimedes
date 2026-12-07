@@ -1,6 +1,10 @@
 /**
  * CALLIGRAPHY ARCHIMEDES (G1522)
- * Application Entry Point — Milestone 03
+ * Application Entry Point — Milestone 18
+ *
+ * Integrates Renderer, GameState, InputManager, PhysicsEngine, ParchmentStudio,
+ * EnvironmentAnimator, TemperatureSystem, LevelManager, and Level 1 & Level 2
+ * with objective tracking and campaign progression.
  */
 
 import { GameConfig } from './config/GameConfig.js';
@@ -11,70 +15,12 @@ import { PhysicsEngine } from './systems/PhysicsEngine.js';
 import { ParchmentStudio } from './environment/ParchmentStudio.js';
 import { EnvironmentAnimator } from './environment/EnvironmentAnimator.js';
 import { TemperatureSystem, TEMPERATURE_PHASES } from './environment/TemperatureSystem.js';
-import { ArchimedesScrew } from './entities/ArchimedesScrew.js';
-import { WaterParcel } from './entities/WaterParcel.js';
+import { LevelManager, LEVEL_CATALOG } from './levels/LevelManager.js';
+import { Level1 } from './levels/Level1.js';
+import { Level2 } from './levels/Level2.js';
 
 const GAME_META = GameConfig.meta;
 const PALETTE = GameConfig.palette;
-
-/**
- * Draws the parchment studio backdrop and border frame.
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} width
- * @param {number} height
- */
-function renderParchmentBackdrop(ctx, width, height) {
-  const bgGradient = ctx.createRadialGradient(
-    width * 0.5,
-    height * 0.45,
-    width * 0.08,
-    width * 0.5,
-    height * 0.5,
-    width * 0.7
-  );
-  bgGradient.addColorStop(0, PALETTE.parchmentLight);
-  bgGradient.addColorStop(0.68, PALETTE.parchmentBase);
-  bgGradient.addColorStop(1, PALETTE.parchmentEdge);
-
-  ctx.fillStyle = bgGradient;
-  ctx.fillRect(0, 0, width, height);
-
-  const margin = 28;
-  ctx.strokeStyle = PALETTE.antiqueBronze;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(margin, margin, width - margin * 2, height - margin * 2);
-
-  const innerMargin = 38;
-  ctx.strokeStyle = PALETTE.inkBlack;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(
-    innerMargin,
-    innerMargin,
-    width - innerMargin * 2,
-    height - innerMargin * 2
-  );
-
-  const corners = [
-    [innerMargin, innerMargin, 1, 1],
-    [width - innerMargin, innerMargin, -1, 1],
-    [innerMargin, height - innerMargin, 1, -1],
-    [width - innerMargin, height - innerMargin, -1, -1]
-  ];
-  ctx.strokeStyle = PALETTE.mutedBrown;
-  ctx.lineWidth = 2;
-  for (const [cx, cy, dx, dy] of corners) {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy + dy * 24);
-    ctx.lineTo(cx, cy);
-    ctx.lineTo(cx + dx * 24, cy);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(cx + dx * 12, cy + dy * 12, 3.5, 0, Math.PI * 2);
-    ctx.fillStyle = PALETTE.antiqueBronze;
-    ctx.fill();
-  }
-}
 
 /**
  * Draws the rotating Archimedes spiral emblem.
@@ -94,11 +40,8 @@ function renderSpiralEmblem(ctx, cx, cy, rotationPhase) {
     const r = 4 + t * 3.4;
     const x = Math.cos(t) * r;
     const y = Math.sin(t) * r;
-    if (t === 0) {
-      ctx.moveTo(x, y);
-    } else {
-      ctx.lineTo(x, y);
-    }
+    if (t === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
   }
   ctx.stroke();
   ctx.restore();
@@ -111,15 +54,16 @@ function renderSpiralEmblem(ctx, cx, cy, rotationPhase) {
  * @param {number} height
  * @param {string} heading
  * @param {string} subtext
+ * @param {string} hint
  * @param {string} accentColor
  */
-function renderStateOverlay(ctx, width, height, heading, subtext, accentColor) {
+function renderStateOverlay(ctx, width, height, heading, subtext, hint, accentColor) {
   ctx.save();
-  ctx.fillStyle = 'rgba(30, 25, 21, 0.42)';
+  ctx.fillStyle = 'rgba(30, 25, 21, 0.45)';
   ctx.fillRect(0, 0, width, height);
 
-  const boxW = 540;
-  const boxH = 220;
+  const boxW = 600;
+  const boxH = 240;
   const boxX = (width - boxW) * 0.5;
   const boxY = (height - boxH) * 0.5;
 
@@ -137,23 +81,97 @@ function renderStateOverlay(ctx, width, height, heading, subtext, accentColor) {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = accentColor;
   ctx.font = 'bold 34px Georgia, "Palatino Linotype", serif';
-  ctx.fillText(heading, width * 0.5, boxY + 82);
+  ctx.fillText(heading, width * 0.5, boxY + 72);
 
   ctx.fillStyle = PALETTE.inkSoft;
   ctx.font = '18px Georgia, "Palatino Linotype", serif';
-  ctx.fillText(subtext, width * 0.5, boxY + 138);
+  ctx.fillText(subtext, width * 0.5, boxY + 126);
+
+  ctx.fillStyle = PALETTE.mutedBrown;
+  ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
+  ctx.fillText(hint, width * 0.5, boxY + 184);
+  ctx.restore();
+}
+
+/**
+ * Renders the campaign level selection scroll.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} width
+ * @param {number} height
+ * @param {LevelManager} levelManager
+ */
+function renderLevelSelect(ctx, width, height, levelManager) {
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.fillStyle = PALETTE.inkBlack;
+  ctx.font = 'bold 34px Georgia, "Palatino Linotype", serif';
+  ctx.fillText('CAMPAIGN SCROLLS', width * 0.5, 108);
+
+  ctx.fillStyle = PALETTE.inkSoft;
+  ctx.font = 'italic 16px Georgia, "Palatino Linotype", serif';
+  ctx.fillText('Press 1 or 2 to launch an unlocked studio • Press ESC for Menu', width * 0.5, 146);
+
+  const cardW = 680;
+  const cardH = 68;
+  const startY = 195;
+  const gap = 16;
+
+  for (let i = 0; i < LEVEL_CATALOG.length; i += 1) {
+    const entry = LEVEL_CATALOG[i];
+    const unlocked = levelManager.isLevelUnlocked(entry.index);
+    const available = levelManager.hasLevel(entry.index);
+    const completed = levelManager.isLevelCompleted(entry.index);
+    const x = (width - cardW) * 0.5;
+    const y = startY + i * (cardH + gap);
+
+    ctx.fillStyle = unlocked && available
+      ? 'rgba(244, 232, 207, 0.92)'
+      : 'rgba(213, 188, 141, 0.45)';
+    ctx.fillRect(x, y, cardW, cardH);
+
+    ctx.strokeStyle = completed
+      ? PALETTE.waterBlue
+      : unlocked && available
+        ? PALETTE.antiqueBronze
+        : PALETTE.mutedBrown;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, cardW, cardH);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = unlocked && available ? PALETTE.inkBlack : PALETTE.mutedBrown;
+    ctx.font = 'bold 19px Georgia, "Palatino Linotype", serif';
+    ctx.fillText(entry.name, x + 22, y + 26);
+
+    ctx.font = '13px Georgia, "Palatino Linotype", serif';
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.fillText(`Difficulty: ${entry.difficulty}`, x + 22, y + 48);
+
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
+    let badge = 'LOCKED';
+    let badgeColor = PALETTE.mutedBrown;
+    if (completed) {
+      badge = 'COMPLETED';
+      badgeColor = PALETTE.waterBlue;
+    } else if (!available) {
+      badge = 'COMING SOON';
+    } else if (unlocked) {
+      badge = `READY [KEY ${entry.index}]`;
+      badgeColor = PALETTE.antiqueBronze;
+    }
+    ctx.fillStyle = badgeColor;
+    ctx.fillText(badge, x + cardW - 22, y + 34);
+  }
+
   ctx.restore();
 }
 
 /**
  * Draws the active view based on GameState.
- * @param {CanvasRenderingContext2D} ctx
- * @param {Renderer} renderer
- * @param {GameState} gameState
- * @param {ParchmentStudio} studio
- * @param {number} elapsed
  */
-function renderStage(ctx, renderer, gameState, studio, animator, temperature, screws, parcels, input, elapsed) {
+function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, input, elapsed) {
   const width = renderer.logicalWidth;
   const height = renderer.logicalHeight;
 
@@ -194,71 +212,94 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, sc
     ctx.font = '16px Georgia, "Palatino Linotype", serif';
     const prompt = state === GAME_STATES.LOADING
       ? 'Preparing Parchment Studio…'
-      : 'Press SPACE or ENTER to Enter Training Studio';
+      : 'Press SPACE to Start Level 1 • Press L for Campaign Scrolls';
     ctx.fillText(prompt, centerX, height - 86);
+  } else if (state === GAME_STATES.LEVEL_SELECT) {
+    studio.renderBackdrop(ctx, 0);
+    studio.renderScrollBorders(ctx);
+    animator.renderAtmosphere(ctx);
+    renderLevelSelect(ctx, width, height, levelManager);
   } else {
+    const lvl = levelManager.activeLevel;
     studio.render(ctx, { showDraftingGrid: true, temperatureValue: animator.temperatureValue });
     animator.renderChannelRipples(ctx, studio.channels);
 
-    for (const screw of screws) {
-      screw.render(ctx, {
-        isSelected: input.selectedId === screw.id,
-        isHovered: input.hoveredId === screw.id
-      });
-    }
+    if (lvl) {
+      for (const screw of lvl.screws) {
+        screw.render(ctx, {
+          isSelected: input.selectedId === screw.id,
+          isHovered: input.hoveredId === screw.id
+        });
+      }
 
-    for (const parcel of parcels) {
-      parcel.render(ctx);
+      for (const hazard of lvl.hazards) {
+        hazard.render(ctx);
+      }
+
+      for (const parcel of lvl.parcels) {
+        parcel.render(ctx);
+      }
     }
 
     animator.renderAtmosphere(ctx);
 
-    // Active studio workspace header
+    // Studio HUD Header
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = PALETTE.inkBlack;
-    ctx.font = 'bold 20px Georgia, "Palatino Linotype", serif';
+    ctx.font = 'bold 19px Georgia, "Palatino Linotype", serif';
+    ctx.fillText(lvl ? lvl.name : `${GAME_META.title} — Level ${gameState.currentLevelIndex}`, 56, 60);
+
+    const objStatus = levelManager.getObjectiveStatus();
+    ctx.fillStyle = PALETTE.waterBlue;
+    ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
     ctx.fillText(
-      `${GAME_META.title} — Level ${gameState.currentLevelIndex}`,
+      `Delivered: ${objStatus.delivered}/${objStatus.required} • Supply: ${objStatus.remainingSupply} • Lost: ${objStatus.lostParcels}`,
       56,
-      64
+      84
     );
+
+    if (lvl) {
+      const activeScrew = lvl.screws.find((s) => s.id === input.selectedId) || lvl.screws[0];
+      if (activeScrew) {
+        ctx.fillStyle = activeScrew.isAligned ? PALETTE.inkSoft : '#9b3d26';
+        ctx.font = '13px Georgia, "Palatino Linotype", serif';
+        const alignLabel = activeScrew.isAligned ? 'ALIGNED' : 'MISALIGNED (W/S to tilt)';
+        ctx.fillText(
+          `${activeScrew.label} • Spin: ${activeScrew.angularVelocity.toFixed(2)} rad/s • ${alignLabel}`,
+          56,
+          106
+        );
+      }
+
+      // Objective bar at bottom of studio
+      ctx.textAlign = 'center';
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.font = 'italic 14px Georgia, "Palatino Linotype", serif';
+      ctx.fillText(lvl.objectiveText, width * 0.5, height - 54);
+    }
 
     ctx.textAlign = 'right';
     ctx.fillStyle = PALETTE.mutedBrown;
-    ctx.font = '15px Georgia, "Palatino Linotype", serif';
+    ctx.font = '14px Georgia, "Palatino Linotype", serif';
     const fpsText = renderer.fps > 0 ? `${renderer.fps} FPS` : 'Stabilizing…';
-    ctx.fillText(`STATE: ${state} • ${fpsText}`, width - 56, 64);
+    ctx.fillText(`STATE: ${state} • ${fpsText}`, width - 56, 60);
 
-    // Selected screw mechanical telemetry
-    const activeScrew = screws.find((s) => s.id === input.selectedId) || screws[0];
-    if (activeScrew) {
-      ctx.textAlign = 'left';
-      ctx.fillStyle = activeScrew.isAligned ? PALETTE.waterBlue : PALETTE.mutedBrown;
-      ctx.font = '14px Georgia, "Palatino Linotype", serif';
-      const alignLabel = activeScrew.isAligned ? 'ALIGNED' : 'MISALIGNED (W/S to tilt)';
-      ctx.fillText(
-        `${activeScrew.label} • Spin: ${activeScrew.angularVelocity.toFixed(2)} rad/s • ${alignLabel}`,
-        56,
-        90
-      );
+    if (temperature.enabled) {
+      const tempInfo = temperature.getDisplayData();
+      ctx.fillStyle =
+        tempInfo.phase === TEMPERATURE_PHASES.EXPANSION
+          ? '#b85c24'
+          : tempInfo.phase === TEMPERATURE_PHASES.CONTRACTION
+            ? PALETTE.waterBlue
+            : PALETTE.mutedBrown;
+      ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
+      ctx.fillText(`TEMP: ${tempInfo.celsius}°C • ${tempInfo.label}`, width - 56, 84);
+    } else {
+      ctx.fillStyle = PALETTE.mutedBrown;
+      ctx.font = '13px Georgia, "Palatino Linotype", serif';
+      ctx.fillText('TEMP: 25°C • Stable Studio', width - 56, 84);
     }
-
-    // Temperature HUD indicator
-    const tempInfo = temperature.getDisplayData();
-    ctx.textAlign = 'right';
-    ctx.fillStyle =
-      tempInfo.phase === TEMPERATURE_PHASES.EXPANSION
-        ? '#b85c24'
-        : tempInfo.phase === TEMPERATURE_PHASES.CONTRACTION
-          ? PALETTE.waterBlue
-          : PALETTE.mutedBrown;
-    ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
-    ctx.fillText(
-      `TEMP: ${tempInfo.celsius}°C • ${tempInfo.label}`,
-      width - 56,
-      90
-    );
 
     if (state === GAME_STATES.PAUSED) {
       renderStateOverlay(
@@ -267,15 +308,20 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, sc
         height,
         'STUDIO PAUSED',
         gameState.statusMessage || 'Resume to continue operating the Archimedes rigs.',
+        'Press P or ESC to Resume • R to Restart • M for Menu',
         PALETTE.antiqueBronze
       );
     } else if (state === GAME_STATES.WIN) {
+      const nextHint = levelManager.hasNextLevel()
+        ? 'Press SPACE or N for Next Level • R to Replay • L for Scrolls'
+        : 'Press R to Replay • L for Campaign Scrolls';
       renderStateOverlay(
         ctx,
         width,
         height,
         'CISTERN FILLED',
-        gameState.statusMessage || 'Water parcels delivered successfully.',
+        gameState.statusMessage || 'Objective complete! Water parcels delivered.',
+        nextHint,
         PALETTE.waterBlue
       );
     } else if (state === GAME_STATES.LOSE) {
@@ -283,8 +329,9 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, sc
         ctx,
         width,
         height,
-        'INK OBSTRUCTION',
-        gameState.statusMessage || 'The water route was lost. Restart the studio.',
+        'DELIVERY LOST',
+        gameState.statusMessage || 'Too many water parcels were lost before reaching the cistern.',
+        'Press R or SPACE to Restart Level • L for Campaign Scrolls',
         PALETTE.mutedBrown
       );
     }
@@ -307,59 +354,17 @@ function initializeApplication() {
   const gameState = new GameState(GAME_STATES.LOADING);
   const studio = new ParchmentStudio({
     width: GameConfig.canvas.logicalWidth,
-    height: GameConfig.canvas.logicalHeight,
-    channels: [
-      { x1: 210, y1: 514, x2: 420, y2: 514, width: 24 },
-      { x1: 590, y1: 336, x2: 985, y2: 245, width: 24 }
-    ],
-    cisterns: [
-      { type: 'source', x: 110, y: 472, width: 100, height: 85, capacity: 4, filled: 4, label: 'SOURCE BASIN' },
-      { type: 'target', x: 960, y: 195, width: 130, height: 100, capacity: 3, filled: 0, label: 'UPPER CISTERN' }
-    ],
-    mounts: [
-      { x: 505, y: 425, radius: 18 }
-    ]
+    height: GameConfig.canvas.logicalHeight
   });
   const animator = new EnvironmentAnimator({
     width: GameConfig.canvas.logicalWidth,
     height: GameConfig.canvas.logicalHeight,
     particleCount: 28
   });
-  const temperature = new TemperatureSystem({
-    cycleDuration: GameConfig.temperature.defaultCycleDuration,
-    enabled: true
+  const temperature = new TemperatureSystem();
+  const levelManager = new LevelManager({
+    levelDefinitions: [Level1, Level2]
   });
-  const screws = [
-    new ArchimedesScrew({
-      id: 'screw-1',
-      x: 505,
-      y: 425,
-      length: 250,
-      radius: 26,
-      tiltAngle: -Math.PI / 4,
-      targetAngle: -Math.PI / 4,
-      label: 'Primary Auger'
-    })
-  ];
-  const parcels = [];
-  let spawnCooldown = 0;
-  let spawnedCount = 0;
-
-  const resetSimulation = () => {
-    parcels.length = 0;
-    spawnCooldown = 0.2;
-    spawnedCount = 0;
-    temperature.reset();
-    for (const cistern of studio.cisterns) {
-      cistern.filled = cistern.type === 'source' ? cistern.capacity : 0;
-    }
-    for (const screw of screws) {
-      screw.angularVelocity = 0;
-      screw.tiltVelocity = 0;
-      screw.tiltAngle = screw.targetAngle;
-    }
-  };
-  resetSimulation();
 
   const renderer = new Renderer(canvas, {
     logicalWidth: GameConfig.canvas.logicalWidth,
@@ -370,68 +375,112 @@ function initializeApplication() {
   const physics = new PhysicsEngine();
   const input = new InputManager(canvas, (cx, cy) => renderer.clientToLogical(cx, cy));
   input.attach();
-  input.setSelectables(screws);
-  input.select('screw-1');
+
+  const startLevel = (index) => {
+    if (!levelManager.hasLevel(index) || !levelManager.isLevelUnlocked(index)) {
+      return false;
+    }
+    const lvl = levelManager.loadLevel(index);
+    studio.setLayout({
+      channels: lvl.channels,
+      cisterns: lvl.cisterns,
+      mounts: lvl.mounts
+    });
+    temperature.configure(lvl.temperatureConfig);
+    input.setSelectables(lvl.screws);
+    input.select(lvl.screws[0]?.id ?? null);
+    const targetMode = lvl.isTutorial ? GAME_STATES.TRAINING : GAME_STATES.PLAYING;
+    gameState.transition(targetMode, { levelIndex: lvl.index });
+    return true;
+  };
 
   renderer.setCallbacks(
     (dt, _elapsed) => {
       gameState.update(dt);
-      if (gameState.isSimulating) {
+      const lvl = levelManager.activeLevel;
+
+      if (gameState.isSimulating && lvl) {
         temperature.update(dt);
-      }
-      animator.update(dt, temperature.value);
-      if (gameState.isSimulating) {
-        spawnCooldown -= dt;
-        if (spawnCooldown <= 0 && spawnedCount < 4) {
-          spawnedCount += 1;
-          spawnCooldown = 1.6;
-          parcels.push(new WaterParcel({ id: `p-${spawnedCount}`, x: 215, y: 514 }));
-          const source = studio.cisterns.find((c) => c.type === 'source');
-          if (source && source.filled > 0) source.filled -= 1;
+        levelManager.updateSpawner(dt);
+
+        if (input.wasKeyPressed('Tab') && lvl.screws.length > 1) {
+          const curIdx = lvl.screws.findIndex((s) => s.id === input.selectedId);
+          const nextScrew = lvl.screws[(curIdx + 1) % lvl.screws.length];
+          input.select(nextScrew.id);
         }
 
         physics.step(
           {
-            screws,
-            parcels,
-            channels: studio.channels,
-            cisterns: studio.cisterns,
+            screws: lvl.screws,
+            parcels: lvl.parcels,
+            hazards: lvl.hazards,
+            channels: lvl.channels,
+            cisterns: lvl.cisterns,
             temperature,
-            input,
-            onParcelDelivered: (_parcel, cistern) => {
-              if (cistern.filled >= cistern.capacity) {
-                gameState.transition(GAME_STATES.WIN, {
-                  message: 'Upper Cistern filled via Archimedes lift!'
-                });
-              }
-            }
+            input
           },
           dt
         );
+
+        const status = levelManager.getObjectiveStatus();
+        if (status.isComplete) {
+          levelManager.markCurrentLevelComplete();
+          gameState.transition(GAME_STATES.WIN, {
+            message: `${lvl.name} Complete! (${status.delivered}/${status.required} delivered)`
+          });
+        } else if (status.isFailed) {
+          gameState.transition(GAME_STATES.LOSE, {
+            message: `Insufficient remaining parcels (${status.delivered}/${status.required} delivered).`
+          });
+        }
       }
+
+      animator.update(dt, temperature.value);
 
       if (gameState.current === GAME_STATES.MENU) {
         if (input.wasKeyPressed('Space') || input.wasKeyPressed('Enter')) {
-          resetSimulation();
-          gameState.transition(GAME_STATES.TRAINING, { levelIndex: 0 });
+          startLevel(1);
+        } else if (input.wasKeyPressed('KeyL')) {
+          gameState.transition(GAME_STATES.LEVEL_SELECT);
+        }
+      } else if (gameState.current === GAME_STATES.LEVEL_SELECT) {
+        if (input.wasKeyPressed('Escape') || input.wasKeyPressed('KeyM')) {
+          gameState.transition(GAME_STATES.MENU);
+        } else if (input.wasKeyPressed('Digit1')) {
+          startLevel(1);
+        } else if (input.wasKeyPressed('Digit2')) {
+          startLevel(2);
         }
       } else if (gameState.isSimulating || gameState.current === GAME_STATES.PAUSED) {
         if (input.wasKeyPressed('KeyP') || input.wasKeyPressed('Escape')) {
           gameState.togglePause();
         } else if (input.wasKeyPressed('KeyR')) {
-          resetSimulation();
+          startLevel(levelManager.currentIndex);
+        } else if (input.wasKeyPressed('KeyL')) {
+          gameState.transition(GAME_STATES.LEVEL_SELECT);
+        } else if (gameState.current === GAME_STATES.PAUSED && input.wasKeyPressed('KeyM')) {
+          gameState.transition(GAME_STATES.MENU);
         }
-      } else if (gameState.current === GAME_STATES.WIN || gameState.current === GAME_STATES.LOSE) {
+      } else if (gameState.current === GAME_STATES.WIN) {
+        if ((input.wasKeyPressed('Space') || input.wasKeyPressed('KeyN')) && levelManager.hasNextLevel()) {
+          startLevel(levelManager.currentIndex + 1);
+        } else if (input.wasKeyPressed('KeyR')) {
+          startLevel(levelManager.currentIndex);
+        } else if (input.wasKeyPressed('KeyL')) {
+          gameState.transition(GAME_STATES.LEVEL_SELECT);
+        }
+      } else if (gameState.current === GAME_STATES.LOSE) {
         if (input.wasKeyPressed('KeyR') || input.wasKeyPressed('Space')) {
-          resetSimulation();
-          gameState.transition(GAME_STATES.TRAINING, { levelIndex: 0 });
+          startLevel(levelManager.currentIndex);
+        } else if (input.wasKeyPressed('KeyL')) {
+          gameState.transition(GAME_STATES.LEVEL_SELECT);
         }
       }
 
       input.endFrame();
     },
     (ctx, _dt, elapsed) => {
-      renderStage(ctx, renderer, gameState, studio, animator, temperature, screws, parcels, input, elapsed);
+      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, input, elapsed);
     }
   );
 
@@ -448,7 +497,7 @@ function initializeApplication() {
     `[${GAME_META.gameId}] ${GAME_META.title} initialized in state ${gameState.current}.`
   );
 
-  return { renderer, gameState, input, physics, parcels, temperature };
+  return { renderer, gameState, input, physics, levelManager, temperature, startLevel };
 }
 
 if (document.readyState === 'loading') {
