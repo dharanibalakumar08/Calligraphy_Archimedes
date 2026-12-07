@@ -1,0 +1,309 @@
+/**
+ * CALLIGRAPHY ARCHIMEDES (G1522)
+ * Main Menu, Level Selection & Sub-Screens UI — Milestone 25
+ *
+ * Provides interactive parchment-styled buttons with mouse hover, click
+ * hit-testing, and keyboard navigation for Main Menu, Level Selection,
+ * Settings, and Credits.
+ */
+
+import { GameConfig } from '../config/GameConfig.js';
+import { LEVEL_CATALOG } from '../levels/LevelManager.js';
+
+export class MenuUI {
+  constructor() {
+    this.subScreen = null; // null | 'SETTINGS' | 'CREDITS'
+    this.focusedIndex = 0;
+    this.hoveredAction = null;
+    this._buttons = [];
+  }
+
+  /**
+   * Computes interactive button rectangles for the current menu view.
+   * @param {number} width
+   * @param {number} height
+   * @param {string} view - 'MENU' | 'LEVEL_SELECT'
+   * @param {import('../levels/LevelManager.js').LevelManager} levelManager
+   * @returns {Array<Object>}
+   */
+  getButtons(width, height, view, levelManager) {
+    if (this.subScreen === 'SETTINGS' || this.subScreen === 'CREDITS') {
+      return [
+        {
+          id: 'close-subscreen',
+          label: 'Back to Menu',
+          x: width * 0.5 - 110,
+          y: height - 150,
+          w: 220,
+          h: 44,
+          enabled: true
+        }
+      ];
+    }
+
+    if (view === 'MENU') {
+      const items = [
+        { id: 'play', label: 'Play (Level 1)' },
+        { id: 'continue', label: `Continue (Level ${levelManager.unlockedMaxIndex})` },
+        { id: 'level-select', label: 'Level Selection' },
+        { id: 'training', label: 'Training Studio (Level 0)' },
+        { id: 'settings', label: 'Settings' },
+        { id: 'credits', label: 'Credits' }
+      ];
+      const btnW = 280;
+      const btnH = 42;
+      const startY = 320;
+      const gap = 10;
+      return items.map((item, idx) => ({
+        ...item,
+        x: width * 0.5 - btnW * 0.5,
+        y: startY + idx * (btnH + gap),
+        w: btnW,
+        h: btnH,
+        enabled: true
+      }));
+    }
+
+    if (view === 'LEVEL_SELECT') {
+      const cardW = 680;
+      const cardH = 66;
+      const startY = 185;
+      const gap = 14;
+      const btns = LEVEL_CATALOG.map((entry, idx) => {
+        const unlocked = levelManager.isLevelUnlocked(entry.index);
+        const available = levelManager.hasLevel(entry.index);
+        return {
+          id: `level-${entry.index}`,
+          levelIndex: entry.index,
+          entry,
+          x: (width - cardW) * 0.5,
+          y: startY + idx * (cardH + gap),
+          w: cardW,
+          h: cardH,
+          enabled: unlocked && available
+        };
+      });
+      btns.push({
+        id: 'back-menu',
+        label: 'Back to Main Menu',
+        x: width * 0.5 - 120,
+        y: height - 92,
+        w: 240,
+        h: 40,
+        enabled: true
+      });
+      return btns;
+    }
+
+    return [];
+  }
+
+  /**
+   * Updates hover state from pointer position and returns clicked action id if any.
+   * @param {number} width
+   * @param {number} height
+   * @param {string} view
+   * @param {import('../levels/LevelManager.js').LevelManager} levelManager
+   * @param {import('./InputManager.js').InputManager} input
+   * @returns {string|null}
+   */
+  handleInput(width, height, view, levelManager, input) {
+    this._buttons = this.getButtons(width, height, view, levelManager);
+    const px = input.pointer.x;
+    const py = input.pointer.y;
+
+    this.hoveredAction = null;
+    for (let i = 0; i < this._buttons.length; i += 1) {
+      const b = this._buttons[i];
+      if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) {
+        this.hoveredAction = b.id;
+        this.focusedIndex = i;
+        if (input.pointer.justPressed && b.enabled) {
+          return b.id;
+        }
+      }
+    }
+
+    if (this._buttons.length > 0) {
+      if (input.wasKeyPressed('ArrowDown') || input.wasKeyPressed('KeyS')) {
+        this.focusedIndex = (this.focusedIndex + 1) % this._buttons.length;
+      } else if (input.wasKeyPressed('ArrowUp') || input.wasKeyPressed('KeyW')) {
+        this.focusedIndex = (this.focusedIndex - 1 + this._buttons.length) % this._buttons.length;
+      } else if (input.wasKeyPressed('Enter')) {
+        const focused = this._buttons[this.focusedIndex];
+        if (focused && focused.enabled) {
+          return focused.id;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Renders the Main Menu buttons or sub-screens (Settings / Credits).
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} width
+   * @param {number} height
+   * @param {import('../levels/LevelManager.js').LevelManager} levelManager
+   */
+  renderMenu(ctx, width, height, levelManager) {
+    const { palette } = GameConfig;
+
+    if (this.subScreen === 'SETTINGS') {
+      this._renderModalPanel(ctx, width, height, 'STUDIO SETTINGS', [
+        'Audio & Accessibility preferences are configurable in-game.',
+        'Controls: [Click / Tab] Select Screw • [A/D or ←/→] Rotate',
+        'Alignment: [W/S or ↑/↓] Tilt Screw • [P] Pause • [R] Restart'
+      ]);
+      this._renderButtonList(ctx, this.getButtons(width, height, 'MENU', levelManager));
+      return;
+    }
+
+    if (this.subScreen === 'CREDITS') {
+      this._renderModalPanel(ctx, width, height, 'CREDITS', [
+        'CALLIGRAPHY ARCHIMEDES (Game ID: G1522)',
+        'An Independent 2D HTML5 Canvas Physics Puzzle',
+        'Design, Physics Simulation & Parchment Art — Procedural Canvas'
+      ]);
+      this._renderButtonList(ctx, this.getButtons(width, height, 'MENU', levelManager));
+      return;
+    }
+
+    const buttons = this.getButtons(width, height, 'MENU', levelManager);
+    this._renderButtonList(ctx, buttons);
+  }
+
+  /**
+   * Renders the Level Selection screen with locked/unlocked/completed indicators.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} width
+   * @param {number} height
+   * @param {import('../levels/LevelManager.js').LevelManager} levelManager
+   */
+  renderLevelSelect(ctx, width, height, levelManager) {
+    const { palette } = GameConfig;
+    const completedMain = [1, 2, 3, 4].filter((i) => levelManager.isLevelCompleted(i)).length;
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    ctx.fillStyle = palette.inkBlack;
+    ctx.font = 'bold 34px Georgia, "Palatino Linotype", serif';
+    ctx.fillText('CAMPAIGN SCROLLS', width * 0.5, 96);
+
+    ctx.fillStyle = palette.waterBlue;
+    ctx.font = 'bold 15px Georgia, "Palatino Linotype", serif';
+    ctx.fillText(
+      `Campaign Progress: ${completedMain}/4 Studios Completed • Click or press 0–4`,
+      width * 0.5,
+      134
+    );
+
+    const buttons = this.getButtons(width, height, 'LEVEL_SELECT', levelManager);
+    for (let i = 0; i < buttons.length; i += 1) {
+      const b = buttons[i];
+      if (!b.entry) {
+        this._renderSingleButton(ctx, b, i === this.focusedIndex);
+        continue;
+      }
+
+      const entry = b.entry;
+      const completed = levelManager.isLevelCompleted(entry.index);
+      const isHovered = this.hoveredAction === b.id || i === this.focusedIndex;
+
+      ctx.fillStyle = b.enabled
+        ? (isHovered ? 'rgba(255, 248, 232, 0.98)' : 'rgba(244, 232, 207, 0.92)')
+        : 'rgba(213, 188, 141, 0.45)';
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+
+      ctx.strokeStyle = completed
+        ? palette.waterBlue
+        : b.enabled
+          ? (isHovered ? palette.waterBlue : palette.antiqueBronze)
+          : palette.mutedBrown;
+      ctx.lineWidth = isHovered && b.enabled ? 3 : 2;
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = b.enabled ? palette.inkBlack : palette.mutedBrown;
+      ctx.font = 'bold 18px Georgia, "Palatino Linotype", serif';
+      ctx.fillText(entry.name, b.x + 22, b.y + 24);
+
+      ctx.font = '13px Georgia, "Palatino Linotype", serif';
+      ctx.fillStyle = palette.inkSoft;
+      ctx.fillText(`Difficulty: ${entry.difficulty}`, b.x + 22, b.y + 46);
+
+      ctx.textAlign = 'right';
+      ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
+      let badge = 'LOCKED';
+      let badgeColor = palette.mutedBrown;
+      if (completed) {
+        badge = 'COMPLETED';
+        badgeColor = palette.waterBlue;
+      } else if (b.enabled) {
+        badge = `PLAY [KEY ${entry.index}]`;
+        badgeColor = palette.antiqueBronze;
+      }
+      ctx.fillStyle = badgeColor;
+      ctx.fillText(badge, b.x + b.w - 22, b.y + 33);
+    }
+
+    ctx.restore();
+  }
+
+  _renderButtonList(ctx, buttons) {
+    for (let i = 0; i < buttons.length; i += 1) {
+      this._renderSingleButton(ctx, buttons[i], i === this.focusedIndex);
+    }
+  }
+
+  _renderSingleButton(ctx, b, isFocused) {
+    const { palette } = GameConfig;
+    const isHot = this.hoveredAction === b.id || isFocused;
+
+    ctx.save();
+    ctx.fillStyle = isHot ? palette.parchmentLight : 'rgba(244, 232, 207, 0.88)';
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+
+    ctx.strokeStyle = isHot ? palette.waterBlue : palette.antiqueBronze;
+    ctx.lineWidth = isHot ? 2.5 : 1.8;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isHot ? palette.waterBlue : palette.inkBlack;
+    ctx.font = 'bold 16px Georgia, "Palatino Linotype", serif';
+    ctx.fillText(b.label, b.x + b.w * 0.5, b.y + b.h * 0.5);
+    ctx.restore();
+  }
+
+  _renderModalPanel(ctx, width, height, heading, lines) {
+    const { palette } = GameConfig;
+    const boxW = 680;
+    const boxH = 260;
+    const boxX = (width - boxW) * 0.5;
+    const boxY = 260;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(244, 232, 207, 0.96)';
+    ctx.fillRect(boxX, boxY, boxW, boxH);
+    ctx.strokeStyle = palette.antiqueBronze;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = palette.inkBlack;
+    ctx.font = 'bold 26px Georgia, "Palatino Linotype", serif';
+    ctx.fillText(heading, width * 0.5, boxY + 46);
+
+    ctx.fillStyle = palette.inkSoft;
+    ctx.font = '16px Georgia, "Palatino Linotype", serif';
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, width * 0.5, boxY + 106 + idx * 36);
+    });
+    ctx.restore();
+  }
+}

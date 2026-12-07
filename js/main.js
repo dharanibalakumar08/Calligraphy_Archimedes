@@ -15,7 +15,8 @@ import { PhysicsEngine } from './systems/PhysicsEngine.js';
 import { ParchmentStudio } from './environment/ParchmentStudio.js';
 import { EnvironmentAnimator } from './environment/EnvironmentAnimator.js';
 import { TemperatureSystem, TEMPERATURE_PHASES } from './environment/TemperatureSystem.js';
-import { LevelManager, LEVEL_CATALOG } from './levels/LevelManager.js';
+import { LevelManager } from './levels/LevelManager.js';
+import { MenuUI } from './systems/MenuUI.js';
 import { Level0, TRAINING_STEPS } from './levels/Level0.js';
 import { Level1 } from './levels/Level1.js';
 import { Level2 } from './levels/Level2.js';
@@ -174,7 +175,7 @@ function renderLevelSelect(ctx, width, height, levelManager) {
 /**
  * Draws the active view based on GameState.
  */
-function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, input, elapsed) {
+function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, input, elapsed) {
   const width = renderer.logicalWidth;
   const height = renderer.logicalHeight;
 
@@ -187,41 +188,38 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
     animator.renderAtmosphere(ctx);
 
     const centerX = width * 0.5;
-    const centerY = height * 0.42;
-    renderSpiralEmblem(ctx, centerX, centerY - 64, elapsed * 0.65);
+    const headerY = state === GAME_STATES.MENU && !menuUI.subScreen ? 185 : height * 0.42;
+    renderSpiralEmblem(ctx, centerX, headerY - 76, elapsed * 0.65);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = PALETTE.inkBlack;
-    ctx.font = 'bold 46px Georgia, "Palatino Linotype", serif';
-    ctx.fillText(GAME_META.title, centerX, centerY + 38);
+    ctx.font = 'bold 42px Georgia, "Palatino Linotype", serif';
+    ctx.fillText(GAME_META.title, centerX, headerY + 14);
 
     ctx.strokeStyle = PALETTE.antiqueBronze;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(centerX - 180, centerY + 74);
-    ctx.lineTo(centerX + 180, centerY + 74);
+    ctx.moveTo(centerX - 180, headerY + 46);
+    ctx.lineTo(centerX + 180, headerY + 46);
     ctx.stroke();
 
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.font = 'italic 20px Georgia, "Palatino Linotype", serif';
-    ctx.fillText(GAME_META.subtitle, centerX, centerY + 104);
+    ctx.font = 'italic 18px Georgia, "Palatino Linotype", serif';
+    ctx.fillText(`${GAME_META.subtitle} • ${GAME_META.gameId}`, centerX, headerY + 72);
 
-    ctx.fillStyle = PALETTE.mutedBrown;
-    ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
-    ctx.fillText(`GAME ID: ${GAME_META.gameId}`, centerX, centerY + 136);
-
-    ctx.fillStyle = PALETTE.waterBlue;
-    ctx.font = '16px Georgia, "Palatino Linotype", serif';
-    const prompt = state === GAME_STATES.LOADING
-      ? 'Preparing Parchment Studio…'
-      : 'Press SPACE for Level 1 • T for Training Studio • L for Campaign Scrolls';
-    ctx.fillText(prompt, centerX, height - 86);
+    if (state === GAME_STATES.LOADING) {
+      ctx.fillStyle = PALETTE.waterBlue;
+      ctx.font = '16px Georgia, "Palatino Linotype", serif';
+      ctx.fillText('Preparing Parchment Studio…', centerX, height - 86);
+    } else {
+      menuUI.renderMenu(ctx, width, height, levelManager);
+    }
   } else if (state === GAME_STATES.LEVEL_SELECT) {
     studio.renderBackdrop(ctx, 0);
     studio.renderScrollBorders(ctx);
     animator.renderAtmosphere(ctx);
-    renderLevelSelect(ctx, width, height, levelManager);
+    menuUI.renderLevelSelect(ctx, width, height, levelManager);
   } else {
     const lvl = levelManager.activeLevel;
     studio.render(ctx, { showDraftingGrid: true, temperatureValue: animator.temperatureValue });
@@ -429,6 +427,7 @@ function initializeApplication() {
   const levelManager = new LevelManager({
     levelDefinitions: [Level0, Level1, Level2, Level3, Level4]
   });
+  const menuUI = new MenuUI();
 
   const renderer = new Renderer(canvas, {
     logicalWidth: GameConfig.canvas.logicalWidth,
@@ -526,16 +525,54 @@ function initializeApplication() {
       animator.update(dt, temperature.value);
 
       if (gameState.current === GAME_STATES.MENU) {
-        if (input.wasKeyPressed('Space') || input.wasKeyPressed('Enter')) {
+        const action = menuUI.handleInput(
+          renderer.logicalWidth,
+          renderer.logicalHeight,
+          'MENU',
+          levelManager,
+          input
+        );
+        if (action === 'play') {
           startLevel(1);
-        } else if (input.wasKeyPressed('KeyT')) {
-          startLevel(0);
-        } else if (input.wasKeyPressed('KeyL')) {
+        } else if (action === 'continue') {
+          startLevel(levelManager.unlockedMaxIndex);
+        } else if (action === 'level-select') {
+          menuUI.focusedIndex = 0;
           gameState.transition(GAME_STATES.LEVEL_SELECT);
+        } else if (action === 'training') {
+          startLevel(0);
+        } else if (action === 'settings') {
+          menuUI.subScreen = 'SETTINGS';
+          menuUI.focusedIndex = 0;
+        } else if (action === 'credits') {
+          menuUI.subScreen = 'CREDITS';
+          menuUI.focusedIndex = 0;
+        } else if (action === 'close-subscreen' || (menuUI.subScreen && input.wasKeyPressed('Escape'))) {
+          menuUI.subScreen = null;
+          menuUI.focusedIndex = 0;
+        } else if (!menuUI.subScreen) {
+          if (input.wasKeyPressed('Space')) {
+            startLevel(1);
+          } else if (input.wasKeyPressed('KeyT')) {
+            startLevel(0);
+          } else if (input.wasKeyPressed('KeyL')) {
+            menuUI.focusedIndex = 0;
+            gameState.transition(GAME_STATES.LEVEL_SELECT);
+          }
         }
       } else if (gameState.current === GAME_STATES.LEVEL_SELECT) {
-        if (input.wasKeyPressed('Escape') || input.wasKeyPressed('KeyM')) {
+        const action = menuUI.handleInput(
+          renderer.logicalWidth,
+          renderer.logicalHeight,
+          'LEVEL_SELECT',
+          levelManager,
+          input
+        );
+        if (action === 'back-menu' || input.wasKeyPressed('Escape') || input.wasKeyPressed('KeyM')) {
+          menuUI.focusedIndex = 0;
           gameState.transition(GAME_STATES.MENU);
+        } else if (action && action.startsWith('level-')) {
+          startLevel(Number(action.replace('level-', '')));
         } else if (input.wasKeyPressed('Digit0')) {
           startLevel(0);
         } else if (input.wasKeyPressed('Digit1')) {
@@ -580,7 +617,7 @@ function initializeApplication() {
       input.endFrame();
     },
     (ctx, _dt, elapsed) => {
-      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, input, elapsed);
+      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, input, elapsed);
     }
   );
 
@@ -597,7 +634,7 @@ function initializeApplication() {
     `[${GAME_META.gameId}] ${GAME_META.title} initialized in state ${gameState.current}.`
   );
 
-  return { renderer, gameState, input, physics, levelManager, temperature, startLevel };
+  return { renderer, gameState, input, physics, levelManager, temperature, menuUI, startLevel };
 }
 
 if (document.readyState === 'loading') {
