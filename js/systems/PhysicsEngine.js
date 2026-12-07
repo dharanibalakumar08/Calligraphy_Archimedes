@@ -8,6 +8,7 @@
 
 import { GameConfig } from '../config/GameConfig.js';
 import { PARCEL_STATES } from '../entities/WaterParcel.js';
+import { CollisionSystem } from './CollisionSystem.js';
 
 export class PhysicsEngine {
   /**
@@ -18,6 +19,7 @@ export class PhysicsEngine {
   constructor(options = {}) {
     this.gravity = options.gravity ?? GameConfig.physics.gravity;
     this.subStepCount = options.subStepCount ?? GameConfig.physics.subStepCount;
+    this.collisions = options.collisionSystem ?? new CollisionSystem();
   }
 
   /**
@@ -313,7 +315,15 @@ export class PhysicsEngine {
           screw.update(subDt);
         }
       }
+      if (world.hazards) {
+        for (const hazard of world.hazards) {
+          hazard.update(subDt);
+        }
+      }
       this._updateParcels(world, subDt);
+      if (world.hazards && world.hazards.length > 0) {
+        this.collisions.resolveHazards(world);
+      }
     }
   }
 }
