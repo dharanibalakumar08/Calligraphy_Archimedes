@@ -10,6 +10,7 @@ import { InputManager } from './systems/InputManager.js';
 import { PhysicsEngine } from './systems/PhysicsEngine.js';
 import { ParchmentStudio } from './environment/ParchmentStudio.js';
 import { EnvironmentAnimator } from './environment/EnvironmentAnimator.js';
+import { TemperatureSystem, TEMPERATURE_PHASES } from './environment/TemperatureSystem.js';
 import { ArchimedesScrew } from './entities/ArchimedesScrew.js';
 import { WaterParcel } from './entities/WaterParcel.js';
 
@@ -152,7 +153,7 @@ function renderStateOverlay(ctx, width, height, heading, subtext, accentColor) {
  * @param {ParchmentStudio} studio
  * @param {number} elapsed
  */
-function renderStage(ctx, renderer, gameState, studio, animator, screws, parcels, input, elapsed) {
+function renderStage(ctx, renderer, gameState, studio, animator, temperature, screws, parcels, input, elapsed) {
   const width = renderer.logicalWidth;
   const height = renderer.logicalHeight;
 
@@ -243,6 +244,22 @@ function renderStage(ctx, renderer, gameState, studio, animator, screws, parcels
       );
     }
 
+    // Temperature HUD indicator
+    const tempInfo = temperature.getDisplayData();
+    ctx.textAlign = 'right';
+    ctx.fillStyle =
+      tempInfo.phase === TEMPERATURE_PHASES.EXPANSION
+        ? '#b85c24'
+        : tempInfo.phase === TEMPERATURE_PHASES.CONTRACTION
+          ? PALETTE.waterBlue
+          : PALETTE.mutedBrown;
+    ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
+    ctx.fillText(
+      `TEMP: ${tempInfo.celsius}°C • ${tempInfo.label}`,
+      width - 56,
+      90
+    );
+
     if (state === GAME_STATES.PAUSED) {
       renderStateOverlay(
         ctx,
@@ -308,6 +325,10 @@ function initializeApplication() {
     height: GameConfig.canvas.logicalHeight,
     particleCount: 28
   });
+  const temperature = new TemperatureSystem({
+    cycleDuration: GameConfig.temperature.defaultCycleDuration,
+    enabled: true
+  });
   const screws = [
     new ArchimedesScrew({
       id: 'screw-1',
@@ -328,6 +349,7 @@ function initializeApplication() {
     parcels.length = 0;
     spawnCooldown = 0.2;
     spawnedCount = 0;
+    temperature.reset();
     for (const cistern of studio.cisterns) {
       cistern.filled = cistern.type === 'source' ? cistern.capacity : 0;
     }
@@ -354,7 +376,10 @@ function initializeApplication() {
   renderer.setCallbacks(
     (dt, _elapsed) => {
       gameState.update(dt);
-      animator.update(dt, 0);
+      if (gameState.isSimulating) {
+        temperature.update(dt);
+      }
+      animator.update(dt, temperature.value);
       if (gameState.isSimulating) {
         spawnCooldown -= dt;
         if (spawnCooldown <= 0 && spawnedCount < 4) {
@@ -405,7 +430,7 @@ function initializeApplication() {
       input.endFrame();
     },
     (ctx, _dt, elapsed) => {
-      renderStage(ctx, renderer, gameState, studio, animator, screws, parcels, input, elapsed);
+      renderStage(ctx, renderer, gameState, studio, animator, temperature, screws, parcels, input, elapsed);
     }
   );
 
@@ -422,7 +447,7 @@ function initializeApplication() {
     `[${GAME_META.gameId}] ${GAME_META.title} initialized in state ${gameState.current}.`
   );
 
-  return { renderer, gameState, input, physics, parcels };
+  return { renderer, gameState, input, physics, parcels, temperature };
 }
 
 if (document.readyState === 'loading') {
