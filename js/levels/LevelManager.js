@@ -257,9 +257,17 @@ export class LevelManager {
   markCurrentLevelComplete() {
     if (!this._activeLevel) return;
     this._completedLevels.add(this._currentIndex);
-    if (this._currentIndex + 1 < LEVEL_CATALOG.length) {
+    if (this._currentIndex >= 1 && this._currentIndex + 1 < LEVEL_CATALOG.length) {
       this._unlockedMaxIndex = Math.max(this._unlockedMaxIndex, this._currentIndex + 1);
     }
+  }
+
+  /**
+   * Returns true when all main campaign levels (Levels 1–4) are completed.
+   * @returns {boolean}
+   */
+  isCampaignComplete() {
+    return [1, 2, 3, 4].every((idx) => this._completedLevels.has(idx));
   }
 
   /**

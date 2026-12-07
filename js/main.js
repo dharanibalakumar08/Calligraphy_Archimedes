@@ -19,6 +19,8 @@ import { LevelManager, LEVEL_CATALOG } from './levels/LevelManager.js';
 import { Level0, TRAINING_STEPS } from './levels/Level0.js';
 import { Level1 } from './levels/Level1.js';
 import { Level2 } from './levels/Level2.js';
+import { Level3 } from './levels/Level3.js';
+import { Level4 } from './levels/Level4.js';
 
 const GAME_META = GameConfig.meta;
 const PALETTE = GameConfig.palette;
@@ -425,7 +427,7 @@ function initializeApplication() {
   });
   const temperature = new TemperatureSystem();
   const levelManager = new LevelManager({
-    levelDefinitions: [Level0, Level1, Level2]
+    levelDefinitions: [Level0, Level1, Level2, Level3, Level4]
   });
 
   const renderer = new Renderer(canvas, {
@@ -506,8 +508,11 @@ function initializeApplication() {
           if (status.isComplete) {
             lvl.resultLocked = true;
             levelManager.markCurrentLevelComplete();
+            const campaignMsg = levelManager.isCampaignComplete() && lvl.index === 4
+              ? 'Grand Cistern Mastered! All 5 Studios Complete!'
+              : `${lvl.name} Complete! (${status.delivered}/${status.required} in ${gameState.stateElapsed.toFixed(1)}s)`;
             gameState.transition(GAME_STATES.WIN, {
-              message: `${lvl.name} Complete! (${status.delivered}/${status.required} in ${gameState.stateElapsed.toFixed(1)}s)`
+              message: campaignMsg
             });
           } else if (status.isFailed) {
             lvl.resultLocked = true;
@@ -537,6 +542,10 @@ function initializeApplication() {
           startLevel(1);
         } else if (input.wasKeyPressed('Digit2')) {
           startLevel(2);
+        } else if (input.wasKeyPressed('Digit3')) {
+          startLevel(3);
+        } else if (input.wasKeyPressed('Digit4')) {
+          startLevel(4);
         }
       } else if (gameState.isSimulating || gameState.current === GAME_STATES.PAUSED) {
         if (input.wasKeyPressed('KeyP') || input.wasKeyPressed('Escape')) {
