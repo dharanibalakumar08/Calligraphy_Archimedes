@@ -7,6 +7,7 @@ import { GameConfig } from './config/GameConfig.js';
 import { Renderer } from './systems/Renderer.js';
 import { GameState, GAME_STATES } from './systems/GameState.js';
 import { InputManager } from './systems/InputManager.js';
+import { PhysicsEngine } from './systems/PhysicsEngine.js';
 import { ParchmentStudio } from './environment/ParchmentStudio.js';
 import { EnvironmentAnimator } from './environment/EnvironmentAnimator.js';
 import { ArchimedesScrew } from './entities/ArchimedesScrew.js';
@@ -223,6 +224,20 @@ function renderStage(ctx, renderer, gameState, studio, animator, screws, input, 
     const fpsText = renderer.fps > 0 ? `${renderer.fps} FPS` : 'Stabilizing…';
     ctx.fillText(`STATE: ${state} • ${fpsText}`, width - 56, 64);
 
+    // Selected screw mechanical telemetry
+    const activeScrew = screws.find((s) => s.id === input.selectedId) || screws[0];
+    if (activeScrew) {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = activeScrew.isAligned ? PALETTE.waterBlue : PALETTE.mutedBrown;
+      ctx.font = '14px Georgia, "Palatino Linotype", serif';
+      const alignLabel = activeScrew.isAligned ? 'ALIGNED' : 'MISALIGNED (W/S to tilt)';
+      ctx.fillText(
+        `${activeScrew.label} • Spin: ${activeScrew.angularVelocity.toFixed(2)} rad/s • ${alignLabel}`,
+        56,
+        90
+      );
+    }
+
     if (state === GAME_STATES.PAUSED) {
       renderStateOverlay(
         ctx,
@@ -306,6 +321,7 @@ function initializeApplication() {
     maxDeltaSeconds: GameConfig.canvas.maxDeltaSeconds,
     maxPixelRatio: GameConfig.canvas.maxPixelRatio
   });
+  const physics = new PhysicsEngine();
   const input = new InputManager(canvas, (cx, cy) => renderer.clientToLogical(cx, cy));
   input.attach();
   input.setSelectables(screws);
@@ -316,9 +332,7 @@ function initializeApplication() {
       gameState.update(dt);
       animator.update(dt, 0);
       if (gameState.isSimulating) {
-        for (const screw of screws) {
-          screw.update(dt);
-        }
+        physics.step({ screws, input }, dt);
       }
 
       if (gameState.current === GAME_STATES.MENU) {
@@ -351,7 +365,7 @@ function initializeApplication() {
     `[${GAME_META.gameId}] ${GAME_META.title} initialized in state ${gameState.current}.`
   );
 
-  return { renderer, gameState, input };
+  return { renderer, gameState, input, physics };
 }
 
 if (document.readyState === 'loading') {
