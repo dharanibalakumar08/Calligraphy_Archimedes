@@ -5,6 +5,7 @@
 
 import { Renderer } from './systems/Renderer.js';
 import { GameState, GAME_STATES } from './systems/GameState.js';
+import { InputManager } from './systems/InputManager.js';
 
 const GAME_META = Object.freeze({
   title: 'CALLIGRAPHY ARCHIMEDES',
@@ -199,7 +200,7 @@ function renderStage(ctx, renderer, gameState, elapsed) {
     ctx.font = '16px Georgia, "Palatino Linotype", serif';
     const prompt = state === GAME_STATES.LOADING
       ? 'Preparing Parchment Studio…'
-      : 'Studio Ready • State: MENU';
+      : 'Press SPACE or ENTER to Enter Training Studio';
     ctx.fillText(prompt, centerX, height - 86);
   } else {
     // Active studio workspace header
@@ -270,10 +271,24 @@ function initializeApplication() {
     maxDeltaSeconds: 0.05,
     maxPixelRatio: 2
   });
+  const input = new InputManager(canvas, (cx, cy) => renderer.clientToLogical(cx, cy));
+  input.attach();
 
   renderer.setCallbacks(
     (dt, _elapsed) => {
       gameState.update(dt);
+
+      if (gameState.current === GAME_STATES.MENU) {
+        if (input.wasKeyPressed('Space') || input.wasKeyPressed('Enter')) {
+          gameState.transition(GAME_STATES.TRAINING, { levelIndex: 0 });
+        }
+      } else if (gameState.isSimulating || gameState.current === GAME_STATES.PAUSED) {
+        if (input.wasKeyPressed('KeyP') || input.wasKeyPressed('Escape')) {
+          gameState.togglePause();
+        }
+      }
+
+      input.endFrame();
     },
     (ctx, _dt, elapsed) => {
       renderStage(ctx, renderer, gameState, elapsed);
@@ -293,7 +308,7 @@ function initializeApplication() {
     `[${GAME_META.gameId}] ${GAME_META.title} initialized in state ${gameState.current}.`
   );
 
-  return { renderer, gameState };
+  return { renderer, gameState, input };
 }
 
 if (document.readyState === 'loading') {
