@@ -7,6 +7,7 @@
  */
 
 import { GameConfig } from '../config/GameConfig.js';
+import { PARCEL_STATES } from '../entities/WaterParcel.js';
 
 export class PhysicsEngine {
   /**
@@ -112,9 +113,181 @@ export class PhysicsEngine {
   }
 
   /**
+   * Projects a point onto a channel segment and returns distance and normalized t.
+   * @param {number} px
+   * @param {number} py
+   * @param {Object} ch
+   * @returns {{ dist: number, t: number, projX: number, projY: number, ux: number, uy: number }}
+   */
+  _projectOntoChannel(px, py, ch) {
+    const dx = ch.x2 - ch.x1;
+    const dy = ch.y2 - ch.y1;
+    const lenSq = dx * dx + dy * dy || 1;
+    const len = Math.sqrt(lenSq);
+    const tRaw = ((px - ch.x1) * dx + (py - ch.y1) * dy) / lenSq;
+    const t = Math.max(0, Math.min(1, tRaw));
+    const projX = ch.x1 + dx * t;
+    const projY = ch.y1 + dy * t;
+    return {
+      dist: Math.hypot(px - projX, py - projY),
+      t,
+      projX,
+      projY,
+      ux: dx / len,
+      uy: dy / len
+    };
+  }
+
+  /**
+   * Simulates water parcel movement across channels, Archimedes screws,
+   * freefall gravity, and upper cistern delivery.
+   * @param {Object} world
+   * @param {number} dt
+   */
+  _updateParcels(world, dt) {
+    const parcels = world.parcels;
+    if (!Array.isArray(parcels) || parcels.length === 0) {
+      return;
+    }
+
+    const screws = world.screws ?? [];
+    const channels = world.channels ?? [];
+    const cisterns = world.cisterns ?? [];
+    const parcelCfg = GameConfig.waterParcel;
+    const maxY = GameConfig.canvas.logicalHeight + 40;
+
+    for (const parcel of parcels) {
+      parcel.updateVisuals(dt);
+      if (!parcel.isActive) {
+        continue;
+      }
+
+      // 1. Check upper cistern delivery first
+      let delivered = false;
+      for (const cistern of cisterns) {
+        if (cistern.type !== 'target') continue;
+        if (
+          parcel.x >= cistern.x &&
+          parcel.x <= cistern.x + cistern.width &&
+          parcel.y >= cistern.y &&
+          parcel.y <= cistern.y + cistern.height
+        ) {
+          if ((cistern.filled ?? 0) < (cistern.capacity ?? 1)) {
+            cistern.filled = (cistern.filled ?? 0) + 1;
+            parcel.markDelivered();
+            if (typeof world.onParcelDelivered === 'function') {
+              world.onParcelDelivered(parcel, cistern);
+            }
+            delivered = true;
+            break;
+          }
+        }
+      }
+      if (delivered) continue;
+
+      // 2. If inside an Archimedes screw, advance along screw axis based on rotation
+      if (parcel.state === PARCEL_STATES.IN_SCREW) {
+        const screw = screws.find((s) => s.id === parcel.activeScrewId);
+        if (!screw) {
+          parcel.state = PARCEL_STATES.FREEFALL;
+          parcel.activeScrewId = null;
+          continue;
+        }
+
+        const liftSpeed = this.computeScrewLiftSpeed(screw);
+        parcel.screwT += (liftSpeed * dt) / Math.max(1, screw.length);
+
+        if (parcel.screwT >= 1) {
+          const exit = screw.getDischargePoint();
+          parcel.x = exit.x;
+          parcel.y = exit.y;
+          parcel.vx = Math.cos(screw.tiltAngle) * parcelCfg.baseFlowSpeed;
+          parcel.vy = Math.sin(screw.tiltAngle) * parcelCfg.baseFlowSpeed;
+          parcel.state = PARCEL_STATES.FLOWING;
+          parcel.activeScrewId = null;
+          parcel.screwT = 0;
+        } else if (parcel.screwT < 0) {
+          const intake = screw.getIntakePoint();
+          parcel.x = intake.x;
+          parcel.y = intake.y + 4;
+          parcel.vx = 0;
+          parcel.vy = 20;
+          parcel.state = PARCEL_STATES.FREEFALL;
+          parcel.activeScrewId = null;
+          parcel.screwT = 0;
+        } else {
+          const pos = screw.getPointAlongAxis(parcel.screwT);
+          parcel.x = pos.x;
+          parcel.y = pos.y;
+        }
+        continue;
+      }
+
+      // 3. Check capture by an aligned, forward-spinning screw intake
+      let captured = false;
+      for (const screw of screws) {
+        const liftSpeed = this.computeScrewLiftSpeed(screw);
+        if (liftSpeed <= 0) continue;
+
+        const local = screw.worldToLocal(parcel.x, parcel.y);
+        if (local.t >= -0.08 && local.t <= 0.35 && Math.abs(local.v) <= screw.radius + parcel.radius) {
+          parcel.state = PARCEL_STATES.IN_SCREW;
+          parcel.activeScrewId = screw.id;
+          parcel.screwT = Math.max(0.02, local.t);
+          parcel.spillTimer = 0;
+          captured = true;
+          break;
+        }
+      }
+      if (captured) continue;
+
+      // 4. Check channel guidance
+      let onChannel = null;
+      let bestDist = Infinity;
+      for (const ch of channels) {
+        const proj = this._projectOntoChannel(parcel.x, parcel.y, ch);
+        const halfW = (ch.width ?? 22) * 0.65 + parcel.radius * 0.4;
+        if (proj.dist <= halfW && proj.t < 0.99 && proj.dist < bestDist) {
+          bestDist = proj.dist;
+          onChannel = proj;
+        }
+      }
+
+      if (onChannel) {
+        parcel.state = PARCEL_STATES.FLOWING;
+        parcel.spillTimer = 0;
+        // Gently center onto channel and advance along channel direction
+        parcel.x += (onChannel.projX - parcel.x) * Math.min(1, 10 * dt);
+        parcel.y += (onChannel.projY - parcel.y) * Math.min(1, 10 * dt);
+        parcel.vx = onChannel.ux * parcelCfg.baseFlowSpeed;
+        parcel.vy = onChannel.uy * parcelCfg.baseFlowSpeed;
+        parcel.x += parcel.vx * dt;
+        parcel.y += parcel.vy * dt;
+      } else {
+        // 5. Freefall under gravity
+        parcel.state = PARCEL_STATES.FREEFALL;
+        parcel.spillTimer += dt;
+        parcel.vy = Math.min(parcelCfg.maxSpeed, parcel.vy + this.gravity * dt);
+        parcel.x += parcel.vx * dt;
+        parcel.y += parcel.vy * dt;
+
+        if (parcel.y > maxY || parcel.spillTimer >= parcelCfg.spillTimeoutSeconds) {
+          parcel.markLost();
+          if (typeof world.onParcelLost === 'function') {
+            world.onParcelLost(parcel);
+          }
+        }
+      }
+    }
+  }
+
+  /**
    * Advances all screws and physics-coupled simulation entities for one frame.
    * @param {Object} world
    * @param {Array<import('../entities/ArchimedesScrew.js').ArchimedesScrew>} world.screws
+   * @param {Array<import('../entities/WaterParcel.js').WaterParcel>} [world.parcels]
+   * @param {Array<Object>} [world.channels]
+   * @param {Array<Object>} [world.cisterns]
    * @param {import('./InputManager.js').InputManager} [world.input]
    * @param {number} dt
    */
@@ -133,6 +306,7 @@ export class PhysicsEngine {
           screw.update(subDt);
         }
       }
+      this._updateParcels(world, subDt);
     }
   }
 }

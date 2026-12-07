@@ -11,6 +11,7 @@ import { PhysicsEngine } from './systems/PhysicsEngine.js';
 import { ParchmentStudio } from './environment/ParchmentStudio.js';
 import { EnvironmentAnimator } from './environment/EnvironmentAnimator.js';
 import { ArchimedesScrew } from './entities/ArchimedesScrew.js';
+import { WaterParcel } from './entities/WaterParcel.js';
 
 const GAME_META = GameConfig.meta;
 const PALETTE = GameConfig.palette;
@@ -151,7 +152,7 @@ function renderStateOverlay(ctx, width, height, heading, subtext, accentColor) {
  * @param {ParchmentStudio} studio
  * @param {number} elapsed
  */
-function renderStage(ctx, renderer, gameState, studio, animator, screws, input, elapsed) {
+function renderStage(ctx, renderer, gameState, studio, animator, screws, parcels, input, elapsed) {
   const width = renderer.logicalWidth;
   const height = renderer.logicalHeight;
 
@@ -203,6 +204,10 @@ function renderStage(ctx, renderer, gameState, studio, animator, screws, input, 
         isSelected: input.selectedId === screw.id,
         isHovered: input.hoveredId === screw.id
       });
+    }
+
+    for (const parcel of parcels) {
+      parcel.render(ctx);
     }
 
     animator.renderAtmosphere(ctx);
@@ -287,11 +292,11 @@ function initializeApplication() {
     width: GameConfig.canvas.logicalWidth,
     height: GameConfig.canvas.logicalHeight,
     channels: [
-      { x1: 210, y1: 540, x2: 390, y2: 540, width: 24 },
-      { x1: 620, y1: 310, x2: 960, y2: 260, width: 24 }
+      { x1: 210, y1: 514, x2: 420, y2: 514, width: 24 },
+      { x1: 590, y1: 336, x2: 985, y2: 245, width: 24 }
     ],
     cisterns: [
-      { type: 'source', x: 110, y: 495, width: 100, height: 85, capacity: 4, filled: 4, label: 'SOURCE BASIN' },
+      { type: 'source', x: 110, y: 472, width: 100, height: 85, capacity: 4, filled: 4, label: 'SOURCE BASIN' },
       { type: 'target', x: 960, y: 195, width: 130, height: 100, capacity: 3, filled: 0, label: 'UPPER CISTERN' }
     ],
     mounts: [
@@ -310,11 +315,30 @@ function initializeApplication() {
       y: 425,
       length: 250,
       radius: 26,
-      tiltAngle: -0.78,
-      targetAngle: -0.78,
+      tiltAngle: -Math.PI / 4,
+      targetAngle: -Math.PI / 4,
       label: 'Primary Auger'
     })
   ];
+  const parcels = [];
+  let spawnCooldown = 0;
+  let spawnedCount = 0;
+
+  const resetSimulation = () => {
+    parcels.length = 0;
+    spawnCooldown = 0.2;
+    spawnedCount = 0;
+    for (const cistern of studio.cisterns) {
+      cistern.filled = cistern.type === 'source' ? cistern.capacity : 0;
+    }
+    for (const screw of screws) {
+      screw.angularVelocity = 0;
+      screw.tiltVelocity = 0;
+      screw.tiltAngle = screw.targetAngle;
+    }
+  };
+  resetSimulation();
+
   const renderer = new Renderer(canvas, {
     logicalWidth: GameConfig.canvas.logicalWidth,
     logicalHeight: GameConfig.canvas.logicalHeight,
@@ -332,23 +356,56 @@ function initializeApplication() {
       gameState.update(dt);
       animator.update(dt, 0);
       if (gameState.isSimulating) {
-        physics.step({ screws, input }, dt);
+        spawnCooldown -= dt;
+        if (spawnCooldown <= 0 && spawnedCount < 4) {
+          spawnedCount += 1;
+          spawnCooldown = 1.6;
+          parcels.push(new WaterParcel({ id: `p-${spawnedCount}`, x: 215, y: 514 }));
+          const source = studio.cisterns.find((c) => c.type === 'source');
+          if (source && source.filled > 0) source.filled -= 1;
+        }
+
+        physics.step(
+          {
+            screws,
+            parcels,
+            channels: studio.channels,
+            cisterns: studio.cisterns,
+            input,
+            onParcelDelivered: (_parcel, cistern) => {
+              if (cistern.filled >= cistern.capacity) {
+                gameState.transition(GAME_STATES.WIN, {
+                  message: 'Upper Cistern filled via Archimedes lift!'
+                });
+              }
+            }
+          },
+          dt
+        );
       }
 
       if (gameState.current === GAME_STATES.MENU) {
         if (input.wasKeyPressed('Space') || input.wasKeyPressed('Enter')) {
+          resetSimulation();
           gameState.transition(GAME_STATES.TRAINING, { levelIndex: 0 });
         }
       } else if (gameState.isSimulating || gameState.current === GAME_STATES.PAUSED) {
         if (input.wasKeyPressed('KeyP') || input.wasKeyPressed('Escape')) {
           gameState.togglePause();
+        } else if (input.wasKeyPressed('KeyR')) {
+          resetSimulation();
+        }
+      } else if (gameState.current === GAME_STATES.WIN || gameState.current === GAME_STATES.LOSE) {
+        if (input.wasKeyPressed('KeyR') || input.wasKeyPressed('Space')) {
+          resetSimulation();
+          gameState.transition(GAME_STATES.TRAINING, { levelIndex: 0 });
         }
       }
 
       input.endFrame();
     },
     (ctx, _dt, elapsed) => {
-      renderStage(ctx, renderer, gameState, studio, animator, screws, input, elapsed);
+      renderStage(ctx, renderer, gameState, studio, animator, screws, parcels, input, elapsed);
     }
   );
 
@@ -365,7 +422,7 @@ function initializeApplication() {
     `[${GAME_META.gameId}] ${GAME_META.title} initialized in state ${gameState.current}.`
   );
 
-  return { renderer, gameState, input, physics };
+  return { renderer, gameState, input, physics, parcels };
 }
 
 if (document.readyState === 'loading') {
