@@ -18,6 +18,8 @@ import { TemperatureSystem, TEMPERATURE_PHASES } from './environment/Temperature
 import { LevelManager } from './levels/LevelManager.js';
 import { MenuUI } from './systems/MenuUI.js';
 import { HudUI } from './systems/HudUI.js';
+import { AudioManager } from './systems/AudioManager.js';
+import { EffectsManager } from './systems/EffectsManager.js';
 import { Level0, TRAINING_STEPS } from './levels/Level0.js';
 import { Level1 } from './levels/Level1.js';
 import { Level2 } from './levels/Level2.js';
@@ -176,7 +178,7 @@ function renderLevelSelect(ctx, width, height, levelManager) {
 /**
  * Draws the active view based on GameState.
  */
-function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, input, elapsed) {
+function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, input, elapsed) {
   const width = renderer.logicalWidth;
   const height = renderer.logicalHeight;
 
@@ -244,6 +246,7 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
     }
 
     animator.renderAtmosphere(ctx);
+    effects.render(ctx);
 
     hudUI.render(ctx, {
       width,
@@ -323,6 +326,9 @@ function initializeApplication() {
   });
   const menuUI = new MenuUI();
   const hudUI = new HudUI();
+  const audio = new AudioManager();
+  const effects = new EffectsManager();
+  let lastTempPhase = temperature.phase;
 
   const renderer = new Renderer(canvas, {
     logicalWidth: GameConfig.canvas.logicalWidth,
@@ -345,6 +351,8 @@ function initializeApplication() {
       mounts: lvl.mounts
     });
     temperature.configure(lvl.temperatureConfig);
+    lastTempPhase = temperature.phase;
+    effects.clear();
     input.setSelectables(lvl.screws);
     input.select(lvl.screws[0]?.id ?? null);
     const targetMode = lvl.isTutorial ? GAME_STATES.TRAINING : GAME_STATES.PLAYING;
@@ -362,12 +370,21 @@ function initializeApplication() {
 
       if (gameState.isSimulating && lvl) {
         temperature.update(dt);
+        if (temperature.enabled && temperature.phase !== lastTempPhase) {
+          if (temperature.phase === TEMPERATURE_PHASES.EXPANSION) {
+            audio.playThermalShift(true);
+          } else if (temperature.phase === TEMPERATURE_PHASES.CONTRACTION) {
+            audio.playThermalShift(false);
+          }
+          lastTempPhase = temperature.phase;
+        }
         levelManager.updateSpawner(dt);
 
         if (input.wasKeyPressed('Tab') && lvl.screws.length > 1) {
           const curIdx = lvl.screws.findIndex((s) => s.id === input.selectedId);
           const nextScrew = lvl.screws[(curIdx + 1) % lvl.screws.length];
           input.select(nextScrew.id);
+          audio.playMenuClick();
         }
 
         physics.step(
@@ -378,10 +395,23 @@ function initializeApplication() {
             channels: lvl.channels,
             cisterns: lvl.cisterns,
             temperature,
-            input
+            input,
+            onParcelDelivered: (parcel) => {
+              audio.playDelivery();
+              effects.spawnDeliveryEffect(parcel.x, parcel.y);
+            },
+            onHazardHitParcel: (parcel) => {
+              audio.playInkSplash();
+              effects.spawnInkSplash(parcel.x, parcel.y);
+            }
           },
           dt
         );
+
+        const activeScrew = lvl.screws.find((s) => s.id === input.selectedId);
+        if (activeScrew && Math.abs(activeScrew.angularVelocity) > 0.6) {
+          audio.playScrewTick(Math.abs(activeScrew.angularVelocity) / activeScrew.maxAngularSpeed);
+        }
 
         const status = levelManager.getObjectiveStatus();
         if (lvl.isTutorial && typeof lvl.tutorialStepIndex === 'number') {
@@ -402,6 +432,8 @@ function initializeApplication() {
           if (status.isComplete) {
             lvl.resultLocked = true;
             levelManager.markCurrentLevelComplete();
+            audio.playWin();
+            effects.spawnWinCelebration(renderer.logicalWidth * 0.5, renderer.logicalHeight * 0.4);
             const campaignMsg = levelManager.isCampaignComplete() && lvl.index === 4
               ? 'Grand Cistern Mastered! All 5 Studios Complete!'
               : `${lvl.name} Complete! (${status.delivered}/${status.required} in ${gameState.stateElapsed.toFixed(1)}s)`;
@@ -410,6 +442,7 @@ function initializeApplication() {
             });
           } else if (status.isFailed) {
             lvl.resultLocked = true;
+            audio.playLose();
             gameState.transition(GAME_STATES.LOSE, {
               message: `Route failed: ${status.delivered}/${status.required} delivered, ${status.lostParcels} lost.`
             });
@@ -417,6 +450,7 @@ function initializeApplication() {
         }
       }
 
+      effects.update(dt);
       animator.update(dt, temperature.value);
 
       if (gameState.current === GAME_STATES.MENU) {
@@ -512,7 +546,7 @@ function initializeApplication() {
       input.endFrame();
     },
     (ctx, _dt, elapsed) => {
-      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, input, elapsed);
+      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, input, elapsed);
     }
   );
 
@@ -529,7 +563,7 @@ function initializeApplication() {
     `[${GAME_META.gameId}] ${GAME_META.title} initialized in state ${gameState.current}.`
   );
 
-  return { renderer, gameState, input, physics, levelManager, temperature, menuUI, startLevel };
+  return { renderer, gameState, input, physics, levelManager, temperature, menuUI, hudUI, audio, effects, startLevel };
 }
 
 if (document.readyState === 'loading') {
