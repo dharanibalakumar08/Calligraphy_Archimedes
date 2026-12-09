@@ -21,6 +21,7 @@ import { HudUI } from './systems/HudUI.js';
 import { AudioManager } from './systems/AudioManager.js';
 import { EffectsManager } from './systems/EffectsManager.js';
 import { IntroSequence } from './systems/IntroSequence.js';
+import { ProfileManager } from './systems/ProfileManager.js';
 import { Level0, TRAINING_STEPS } from './levels/Level0.js';
 import { Level1 } from './levels/Level1.js';
 import { Level2 } from './levels/Level2.js';
@@ -179,7 +180,7 @@ function renderLevelSelect(ctx, width, height, levelManager) {
 /**
  * Draws the active view based on GameState.
  */
-function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, intro, settings, input, elapsed) {
+function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, intro, settings, profile, input, elapsed) {
   const width = renderer.logicalWidth;
   const height = renderer.logicalHeight;
 
@@ -230,7 +231,7 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
         reducedMotion: animator.reducedMotion,
         showGrid: settings.showGrid,
         feedbackMessage: settings.feedbackTimer > 0 ? settings.feedbackMessage : ''
-      });
+      }, profile.getSummary(levelManager));
     }
   } else if (state === GAME_STATES.LEVEL_SELECT) {
     studio.renderBackdrop(ctx, 0);
@@ -335,6 +336,7 @@ function initializeApplication() {
   const audio = new AudioManager();
   const effects = new EffectsManager();
   const intro = new IntroSequence();
+  const profile = new ProfileManager();
   const settings = {
     showGrid: true,
     feedbackMessage: '',
@@ -416,6 +418,7 @@ function initializeApplication() {
             onParcelDelivered: (parcel) => {
               audio.playDelivery();
               effects.spawnDeliveryEffect(parcel.x, parcel.y);
+              profile.recordParcelDelivered();
             },
             onHazardHitParcel: (parcel) => {
               audio.playInkSplash();
@@ -449,6 +452,7 @@ function initializeApplication() {
           if (status.isComplete) {
             lvl.resultLocked = true;
             levelManager.markCurrentLevelComplete();
+            profile.recordLevelCompletion(lvl.index, gameState.stateElapsed);
             audio.playWin();
             effects.spawnWinCelebration(renderer.logicalWidth * 0.5, renderer.logicalHeight * 0.4);
             const campaignMsg = lvl.index === 0
@@ -521,6 +525,11 @@ function initializeApplication() {
           gameState.transition(GAME_STATES.LEVEL_SELECT);
         } else if (action === 'training') {
           startLevel(0);
+        } else if (action === 'profile') {
+          menuUI.subScreen = 'PROFILE';
+          menuUI.focusedIndex = 0;
+        } else if (action === 'cycle-name') {
+          profile.cycleDisplayName();
         } else if (action === 'settings') {
           menuUI.subScreen = 'SETTINGS';
           menuUI.focusedIndex = 0;
@@ -657,7 +666,7 @@ function initializeApplication() {
       input.endFrame();
     },
     (ctx, _dt, elapsed) => {
-      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, intro, settings, input, elapsed);
+      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, intro, settings, profile, input, elapsed);
       if (transitionFade > 0) {
         ctx.save();
         ctx.fillStyle = `rgba(244, 232, 207, ${transitionFade})`;
@@ -680,7 +689,7 @@ function initializeApplication() {
     `[${GAME_META.gameId}] ${GAME_META.title} initialized in state ${gameState.current}.`
   );
 
-  return { renderer, gameState, input, physics, levelManager, temperature, menuUI, hudUI, audio, effects, intro, settings, startLevel };
+  return { renderer, gameState, input, physics, levelManager, temperature, menuUI, hudUI, audio, effects, intro, profile, settings, startLevel };
 }
 
 if (document.readyState === 'loading') {

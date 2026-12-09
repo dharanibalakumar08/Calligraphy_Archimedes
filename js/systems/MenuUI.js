@@ -80,6 +80,29 @@ export class MenuUI {
       }));
     }
 
+    if (this.subScreen === 'PROFILE') {
+      return [
+        {
+          id: 'cycle-name',
+          label: 'Change Studio Title',
+          x: width * 0.5 - 230,
+          y: height - 150,
+          w: 210,
+          h: 42,
+          enabled: true
+        },
+        {
+          id: 'close-subscreen',
+          label: 'Back to Menu',
+          x: width * 0.5 + 20,
+          y: height - 150,
+          w: 210,
+          h: 42,
+          enabled: true
+        }
+      ];
+    }
+
     if (this.subScreen === 'CREDITS') {
       return [
         {
@@ -119,13 +142,14 @@ export class MenuUI {
         { id: 'continue', label: `Continue (Level ${levelManager.unlockedMaxIndex})` },
         { id: 'level-select', label: 'Level Selection' },
         { id: 'training', label: 'Training Studio (Level 0)' },
+        { id: 'profile', label: 'Player Profile' },
         { id: 'settings', label: 'Settings' },
         { id: 'credits', label: 'Credits' }
       ];
       const btnW = 280;
-      const btnH = 42;
-      const startY = 320;
-      const gap = 10;
+      const btnH = 38;
+      const startY = 304;
+      const gap = 8;
       return items.map((item, idx) => ({
         ...item,
         x: width * 0.5 - btnW * 0.5,
@@ -232,7 +256,30 @@ export class MenuUI {
    * @param {number} height
    * @param {import('../levels/LevelManager.js').LevelManager} levelManager
    */
-  renderMenu(ctx, width, height, levelManager, settingsState = null) {
+  renderMenu(ctx, width, height, levelManager, settingsState = null, profileSummary = null) {
+    if (this.subScreen === 'PROFILE') {
+      const p = profileSummary || {
+        displayName: 'Studio Apprentice',
+        completedMain: 0,
+        totalMain: 4,
+        completionPct: 0,
+        trainingCompleted: false,
+        totalParcelsDelivered: 0,
+        bestTimes: {}
+      };
+      const bestText = [1, 2, 3, 4]
+        .map((i) => `L${i}: ${typeof p.bestTimes[i] === 'number' ? `${p.bestTimes[i]}s` : '--'}`)
+        .join('  •  ');
+      this._renderModalPanel(ctx, width, height, 'PLAYER PROFILE & PROGRESS', [
+        `Studio Title: ${p.displayName}`,
+        `Campaign Progress: ${p.completedMain}/${p.totalMain} Studios (${p.completionPct}%)`,
+        `Training Studio: ${p.trainingCompleted ? 'Completed ✓' : 'In Progress'} • Total Parcels Delivered: ${p.totalParcelsDelivered}`,
+        `Best Times — ${bestText}`
+      ], 210, 320);
+      this._renderButtonList(ctx, this.getButtons(width, height, 'MENU', levelManager, settingsState));
+      return;
+    }
+
     if (this.subScreen === 'SETTINGS') {
       const feedback = settingsState?.feedbackMessage || 'Controls: [Click/Tab] Select • [A/D] Rotate • [W/S] Align • [P] Pause';
       this._renderModalPanel(ctx, width, height, 'STUDIO SETTINGS & CONTROLS', [
@@ -240,6 +287,29 @@ export class MenuUI {
       ], 195, 435);
       this._renderButtonList(ctx, this.getButtons(width, height, 'MENU', levelManager, settingsState));
       return;
+    }
+
+    if (this.subScreen === 'PROFILE') {
+      return [
+        {
+          id: 'cycle-name',
+          label: 'Change Studio Title',
+          x: width * 0.5 - 230,
+          y: height - 150,
+          w: 210,
+          h: 42,
+          enabled: true
+        },
+        {
+          id: 'close-subscreen',
+          label: 'Back to Menu',
+          x: width * 0.5 + 20,
+          y: height - 150,
+          w: 210,
+          h: 42,
+          enabled: true
+        }
+      ];
     }
 
     if (this.subScreen === 'CREDITS') {
