@@ -172,15 +172,35 @@ export class HudUI {
           ctx.restore();
         }
 
-        const boxW = 680;
-        const boxH = 62;
+        const boxW = 720;
+        const boxH = 74;
         const boxX = (width - boxW) * 0.5;
         const boxY = 128;
-        ctx.fillStyle = 'rgba(244, 232, 207, 0.95)';
+        ctx.fillStyle = 'rgba(244, 232, 207, 0.96)';
         ctx.fillRect(boxX, boxY, boxW, boxH);
         ctx.strokeStyle = palette.waterBlue;
         ctx.lineWidth = 2;
         ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+        // Progress dots
+        const dotStartX = boxX + 24;
+        for (let d = 0; d < TRAINING_STEPS.length; d += 1) {
+          ctx.beginPath();
+          ctx.arc(dotStartX + d * 14, boxY + 18, 4, 0, Math.PI * 2);
+          ctx.fillStyle = d <= stepIdx ? palette.waterBlue : 'rgba(92, 71, 56, 0.25)';
+          ctx.fill();
+        }
+
+        // Keycap badge
+        if (step.keyHint) {
+          const pillW = 148;
+          ctx.fillStyle = palette.antiqueBronze;
+          ctx.fillRect(boxX + boxW - pillW - 14, boxY + 8, pillW, 20);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = palette.parchmentLight;
+          ctx.font = 'bold 11px Georgia, "Palatino Linotype", serif';
+          ctx.fillText(step.keyHint, boxX + boxW - pillW * 0.5 - 14, boxY + 18);
+        }
 
         ctx.textAlign = 'center';
         ctx.fillStyle = palette.waterBlue;
@@ -189,7 +209,11 @@ export class HudUI {
 
         ctx.fillStyle = palette.inkBlack;
         ctx.font = '13px Georgia, "Palatino Linotype", serif';
-        ctx.fillText(step.instruction, width * 0.5, boxY + 40);
+        ctx.fillText(step.instruction, width * 0.5, boxY + 46);
+
+        ctx.fillStyle = palette.mutedBrown;
+        ctx.font = 'italic 11px Georgia, "Palatino Linotype", serif';
+        ctx.fillText('Tip: Press R anytime to restart training', width * 0.5, boxY + 63);
       }
     }
 

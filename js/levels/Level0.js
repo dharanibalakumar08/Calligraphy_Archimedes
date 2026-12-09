@@ -14,13 +14,15 @@ export const TRAINING_STEPS = Object.freeze([
   {
     id: 'welcome-select',
     title: '1. The Parchment Studio & Screw',
-    instruction: 'Click the Archimedes Screw (or press SPACE/ENTER) to inspect and select the bronze rig.',
+    keyHint: 'CLICK SCREW',
+    instruction: 'Click the Archimedes Screw to select the bronze rig and inspect its pivot.',
     highlight: { x: 505, y: 425, radius: 75 },
     check: (ctx) => ctx.selectedScrew && (ctx.pointerClicked || ctx.elapsed > 2.2)
   },
   {
     id: 'rotate-cw',
     title: '2. Clockwise Rotation',
+    keyHint: 'HOLD D / →',
     instruction: 'Hold D or Right Arrow to spin the Archimedes screw clockwise.',
     highlight: { x: 505, y: 425, radius: 60 },
     check: (ctx) => ctx.selectedScrew && ctx.selectedScrew.angularVelocity > 1.2
@@ -28,6 +30,7 @@ export const TRAINING_STEPS = Object.freeze([
   {
     id: 'rotate-ccw',
     title: '3. Anticlockwise Rotation',
+    keyHint: 'HOLD A / ←',
     instruction: 'Hold A or Left Arrow to reverse spin anticlockwise. Direction controls lift vs. drain!',
     highlight: { x: 505, y: 425, radius: 60 },
     check: (ctx) => ctx.selectedScrew && ctx.selectedScrew.angularVelocity < -1.0
@@ -35,6 +38,7 @@ export const TRAINING_STEPS = Object.freeze([
   {
     id: 'align-screw',
     title: '4. Mechanical Alignment',
+    keyHint: 'HOLD W / S',
     instruction: 'Use W / S (or Up / Down) to align the screw with the dashed target guide.',
     highlight: { x: 595, y: 335, radius: 44 },
     check: (ctx) => ctx.selectedScrew && ctx.selectedScrew.isAligned
@@ -42,14 +46,16 @@ export const TRAINING_STEPS = Object.freeze([
   {
     id: 'lift-parcel',
     title: '5. Lifting Water Parcels',
+    keyHint: 'D + ALIGNED',
     instruction: 'Keep the screw aligned and spin clockwise (D / Right) to lift a water parcel up the barrel.',
     highlight: { x: 420, y: 514, radius: 48 },
     check: (ctx) => ctx.parcels.some((p) => p.state === PARCEL_STATES.IN_SCREW) || ctx.delivered > 0
   },
   {
     id: 'deliver-cistern',
-    title: '6. Upper Cistern, Thermal & Ink Briefing',
-    instruction: 'Deliver 2 parcels to the Upper Cistern! Watch TEMP (top-right) and avoid Ink Blots. Press R anytime to restart.',
+    title: '6. Cistern, Thermal, Ink & Restart',
+    keyHint: 'DELIVER 2 • R=RESTART',
+    instruction: 'Deliver 2 parcels to the Upper Cistern! Watch TEMP (top-right) & Ink Blots. Press R anytime to restart.',
     highlight: { x: 1025, y: 245, radius: 78 },
     check: (ctx) => ctx.delivered >= 2
   }

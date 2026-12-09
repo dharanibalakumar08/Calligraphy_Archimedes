@@ -451,9 +451,11 @@ function initializeApplication() {
             levelManager.markCurrentLevelComplete();
             audio.playWin();
             effects.spawnWinCelebration(renderer.logicalWidth * 0.5, renderer.logicalHeight * 0.4);
-            const campaignMsg = levelManager.isCampaignComplete() && lvl.index === 4
-              ? 'Grand Cistern Mastered! All 5 Studios Complete!'
-              : `${lvl.name} Complete! (${status.delivered}/${status.required} in ${gameState.stateElapsed.toFixed(1)}s)`;
+            const campaignMsg = lvl.index === 0
+              ? 'Training Complete! Ready for Level 1 — The First Lift.'
+              : levelManager.isCampaignComplete() && lvl.index === 4
+                ? 'Grand Cistern Mastered! All 5 Studios Complete!'
+                : `${lvl.name} Complete! (${status.delivered}/${status.required} in ${gameState.stateElapsed.toFixed(1)}s)`;
             gameState.transition(GAME_STATES.WIN, {
               message: campaignMsg
             });
