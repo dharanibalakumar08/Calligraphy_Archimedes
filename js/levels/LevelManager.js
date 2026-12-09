@@ -11,11 +11,46 @@ import { InkHazard } from '../entities/InkHazard.js';
 import { WaterParcel } from '../entities/WaterParcel.js';
 
 export const LEVEL_CATALOG = Object.freeze([
-  { index: 0, id: 'level-0', name: 'Level 0 — Training Studio', difficulty: 'Onboarding', isTutorial: true },
-  { index: 1, id: 'level-1', name: 'Level 1 — The First Lift', difficulty: 'Apprentice', isTutorial: false },
-  { index: 2, id: 'level-2', name: 'Level 2 — Thermal Expansion', difficulty: 'Journeyman', isTutorial: false },
-  { index: 3, id: 'level-3', name: 'Level 3 — The Blotting Chamber', difficulty: 'Artisan', isTutorial: false },
-  { index: 4, id: 'level-4', name: 'Level 4 — The Grand Cistern', difficulty: 'Master', isTutorial: false }
+  {
+    index: 0,
+    id: 'level-0',
+    name: 'Level 0 — Training Studio',
+    difficulty: 'Onboarding',
+    isTutorial: true,
+    summary: 'Interactive onboarding: screw selection, CW/CCW spin, alignment, and delivery.'
+  },
+  {
+    index: 1,
+    id: 'level-1',
+    name: 'Level 1 — The First Lift',
+    difficulty: 'Apprentice',
+    isTutorial: false,
+    summary: 'Controlled studio: align the primary auger and lift 3 parcels into the cistern.'
+  },
+  {
+    index: 2,
+    id: 'level-2',
+    name: 'Level 2 — Thermal Expansion',
+    difficulty: 'Journeyman',
+    isTutorial: false,
+    summary: 'Two-stage CW/CCW relay under cycling thermal expansion and contraction.'
+  },
+  {
+    index: 3,
+    id: 'level-3',
+    name: 'Level 3 — The Blotting Chamber',
+    difficulty: 'Artisan',
+    isTutorial: false,
+    summary: 'Time lifts past oscillating blotting ink spills while compensating for thermal drift.'
+  },
+  {
+    index: 4,
+    id: 'level-4',
+    name: 'Level 4 — The Grand Cistern',
+    difficulty: 'Master',
+    isTutorial: false,
+    summary: '3-stage finale combining alternating augers, rapid thermal cycles, and 3 ink hazards.'
+  }
 ]);
 
 export class LevelManager {

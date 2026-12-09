@@ -137,10 +137,10 @@ export class MenuUI {
     }
 
     if (view === 'LEVEL_SELECT') {
-      const cardW = 680;
-      const cardH = 66;
-      const startY = 185;
-      const gap = 14;
+      const cardW = 740;
+      const cardH = 74;
+      const startY = 172;
+      const gap = 12;
       const btns = LEVEL_CATALOG.map((entry, idx) => {
         const unlocked = levelManager.isLevelUnlocked(entry.index);
         const available = levelManager.hasLevel(entry.index);
@@ -159,7 +159,7 @@ export class MenuUI {
         id: 'back-menu',
         label: 'Back to Main Menu',
         x: width * 0.5 - 120,
-        y: height - 92,
+        y: height - 84,
         w: 240,
         h: 40,
         enabled: true
@@ -266,6 +266,7 @@ export class MenuUI {
   renderLevelSelect(ctx, width, height, levelManager) {
     const { palette } = GameConfig;
     const completedMain = [1, 2, 3, 4].filter((i) => levelManager.isLevelCompleted(i)).length;
+    const pct = Math.round((completedMain / 4) * 100);
 
     ctx.save();
     ctx.textAlign = 'center';
@@ -273,15 +274,26 @@ export class MenuUI {
 
     ctx.fillStyle = palette.inkBlack;
     ctx.font = 'bold 34px Georgia, "Palatino Linotype", serif';
-    ctx.fillText('CAMPAIGN SCROLLS', width * 0.5, 96);
+    ctx.fillText('CAMPAIGN SCROLLS', width * 0.5, 86);
 
     ctx.fillStyle = palette.waterBlue;
-    ctx.font = 'bold 15px Georgia, "Palatino Linotype", serif';
+    ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
     ctx.fillText(
-      `Campaign Progress: ${completedMain}/4 Studios Completed • Click or press 0–4`,
+      `Campaign Progress: ${completedMain}/4 Studios Completed (${pct}%) • Click or press 0–4`,
       width * 0.5,
-      134
+      122
     );
+
+    // Campaign progress bar
+    const pW = 280;
+    const pX = (width - pW) * 0.5;
+    ctx.fillStyle = 'rgba(92, 71, 56, 0.2)';
+    ctx.fillRect(pX, 140, pW, 8);
+    ctx.fillStyle = palette.waterBlue;
+    ctx.fillRect(pX, 140, pW * (completedMain / 4), 8);
+    ctx.strokeStyle = palette.inkBlack;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(pX, 140, pW, 8);
 
     const buttons = this.getButtons(width, height, 'LEVEL_SELECT', levelManager);
     for (let i = 0; i < buttons.length; i += 1) {
@@ -308,30 +320,106 @@ export class MenuUI {
       ctx.lineWidth = isHovered && b.enabled ? 3 : 2;
       ctx.strokeRect(b.x, b.y, b.w, b.h);
 
+      // Distinctive miniature level illustration badge
+      this._renderLevelIcon(ctx, b.x + 36, b.y + b.h * 0.5, entry.index, b.enabled);
+
       ctx.textAlign = 'left';
       ctx.fillStyle = b.enabled ? palette.inkBlack : palette.mutedBrown;
-      ctx.font = 'bold 18px Georgia, "Palatino Linotype", serif';
-      ctx.fillText(entry.name, b.x + 22, b.y + 24);
+      ctx.font = 'bold 17px Georgia, "Palatino Linotype", serif';
+      ctx.fillText(entry.name, b.x + 74, b.y + 22);
 
-      ctx.font = '13px Georgia, "Palatino Linotype", serif';
+      ctx.font = '12px Georgia, "Palatino Linotype", serif';
       ctx.fillStyle = palette.inkSoft;
-      ctx.fillText(`Difficulty: ${entry.difficulty}`, b.x + 22, b.y + 46);
+      ctx.fillText(entry.summary || '', b.x + 74, b.y + 42);
+
+      ctx.font = 'bold 11px Georgia, "Palatino Linotype", serif';
+      ctx.fillStyle = palette.mutedBrown;
+      ctx.fillText(`Difficulty: ${entry.difficulty}`, b.x + 74, b.y + 60);
 
       ctx.textAlign = 'right';
-      ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
-      let badge = 'LOCKED';
+      ctx.font = 'bold 13px Georgia, "Palatino Linotype", serif';
+      let badge = '🔒 LOCKED';
       let badgeColor = palette.mutedBrown;
       if (completed) {
-        badge = 'COMPLETED';
+        badge = `✓ COMPLETED [KEY ${entry.index}]`;
         badgeColor = palette.waterBlue;
       } else if (b.enabled) {
-        badge = `PLAY [KEY ${entry.index}]`;
+        badge = `▶ PLAY [KEY ${entry.index}]`;
         badgeColor = palette.antiqueBronze;
       }
       ctx.fillStyle = badgeColor;
-      ctx.fillText(badge, b.x + b.w - 22, b.y + 33);
+      ctx.fillText(badge, b.x + b.w - 20, b.y + b.h * 0.5);
     }
 
+    ctx.restore();
+  }
+
+  _renderLevelIcon(ctx, cx, cy, levelIndex, enabled) {
+    const { palette } = GameConfig;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fillStyle = enabled ? palette.parchmentLight : 'rgba(213, 188, 141, 0.5)';
+    ctx.fill();
+    ctx.strokeStyle = enabled ? palette.antiqueBronze : palette.mutedBrown;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.strokeStyle = enabled ? palette.inkBlack : palette.mutedBrown;
+    ctx.lineWidth = 2;
+    if (levelIndex === 0) {
+      // Spiral emblem
+      ctx.beginPath();
+      for (let t = 0; t <= Math.PI * 3; t += 0.3) {
+        const r = 2 + t * 1.3;
+        const x = Math.cos(t) * r;
+        const y = Math.sin(t) * r;
+        if (t === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    } else if (levelIndex === 1) {
+      // Single diagonal screw
+      ctx.beginPath();
+      ctx.moveTo(-11, 10);
+      ctx.lineTo(11, -10);
+      ctx.stroke();
+      ctx.fillStyle = palette.waterBlue;
+      ctx.beginPath();
+      ctx.arc(4, -4, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (levelIndex === 2) {
+      // Dual screws + thermal arc
+      ctx.beginPath();
+      ctx.moveTo(-12, 8);
+      ctx.lineTo(-2, -2);
+      ctx.moveTo(2, 2);
+      ctx.lineTo(12, -8);
+      ctx.stroke();
+      ctx.strokeStyle = '#b85c24';
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, -0.7, 0.7);
+      ctx.stroke();
+    } else if (levelIndex === 3) {
+      // Ink blot + screw
+      ctx.beginPath();
+      ctx.moveTo(-11, 9);
+      ctx.lineTo(11, -9);
+      ctx.stroke();
+      ctx.fillStyle = palette.inkHazard;
+      ctx.beginPath();
+      ctx.arc(6, 7, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Grand 3-stage crown & cistern
+      ctx.strokeStyle = palette.waterBlue;
+      ctx.strokeRect(-10, -6, 20, 14);
+      ctx.fillStyle = palette.antiqueBronze;
+      ctx.beginPath();
+      ctx.arc(0, -11, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
