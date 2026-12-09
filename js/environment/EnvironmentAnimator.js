@@ -23,6 +23,7 @@ export class EnvironmentAnimator {
 
     this.time = 0;
     this.temperatureValue = 0; // -1 (contraction) .. +1 (expansion)
+    this.reducedMotion = false;
     this._particles = this._createParticles(this.particleCount);
   }
 
@@ -67,8 +68,12 @@ export class EnvironmentAnimator {
       return;
     }
 
-    this.time += dt;
     this.temperatureValue = Math.max(-1, Math.min(1, temperatureValue));
+    if (this.reducedMotion) {
+      return;
+    }
+
+    this.time += dt;
 
     const margin = GameConfig.canvas.innerMargin + 16;
     const maxX = this.width - margin;

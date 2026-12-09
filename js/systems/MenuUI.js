@@ -19,15 +19,38 @@ export class MenuUI {
   }
 
   /**
-   * Computes interactive button rectangles for the current menu view.
+   * Computes interactive button rectangles for the current menu or pause view.
    * @param {number} width
    * @param {number} height
-   * @param {string} view - 'MENU' | 'LEVEL_SELECT'
+   * @param {string} view - 'MENU' | 'LEVEL_SELECT' | 'PAUSED'
    * @param {import('../levels/LevelManager.js').LevelManager} levelManager
+   * @param {Object} [settingsState]
    * @returns {Array<Object>}
    */
-  getButtons(width, height, view, levelManager) {
-    if (this.subScreen === 'SETTINGS' || this.subScreen === 'CREDITS') {
+  getButtons(width, height, view, levelManager, settingsState = null) {
+    if (this.subScreen === 'SETTINGS') {
+      const s = settingsState || { muted: false, masterVolume: 0.7, effectsVolume: 0.8, reducedMotion: false };
+      const btnW = 320;
+      const startY = 300;
+      const gap = 10;
+      const items = [
+        { id: 'toggle-sound', label: `Sound Effects: ${s.muted ? 'OFF (Muted)' : 'ON'}` },
+        { id: 'cycle-master', label: `Master Volume: ${Math.round(s.masterVolume * 100)}%` },
+        { id: 'cycle-effects', label: `Effects Volume: ${Math.round(s.effectsVolume * 100)}%` },
+        { id: 'toggle-motion', label: `Animations: ${s.reducedMotion ? 'Reduced' : 'Full'}` },
+        { id: 'close-subscreen', label: 'Back to Menu' }
+      ];
+      return items.map((item, idx) => ({
+        ...item,
+        x: width * 0.5 - btnW * 0.5,
+        y: startY + idx * (40 + gap),
+        w: btnW,
+        h: 40,
+        enabled: true
+      }));
+    }
+
+    if (this.subScreen === 'CREDITS') {
       return [
         {
           id: 'close-subscreen',
@@ -39,6 +62,25 @@ export class MenuUI {
           enabled: true
         }
       ];
+    }
+
+    if (view === 'PAUSED') {
+      const items = [
+        { id: 'resume', label: 'Resume Studio (P / ESC)' },
+        { id: 'restart', label: 'Restart Level (R)' },
+        { id: 'level-select', label: 'Campaign Scrolls (L)' },
+        { id: 'main-menu', label: 'Return to Main Menu (M)' }
+      ];
+      const btnW = 280;
+      const startY = 330;
+      return items.map((item, idx) => ({
+        ...item,
+        x: width * 0.5 - btnW * 0.5,
+        y: startY + idx * 48,
+        w: btnW,
+        h: 40,
+        enabled: true
+      }));
     }
 
     if (view === 'MENU') {
@@ -107,8 +149,8 @@ export class MenuUI {
    * @param {import('./InputManager.js').InputManager} input
    * @returns {string|null}
    */
-  handleInput(width, height, view, levelManager, input) {
-    this._buttons = this.getButtons(width, height, view, levelManager);
+  handleInput(width, height, view, levelManager, input, settingsState = null) {
+    this._buttons = this.getButtons(width, height, view, levelManager, settingsState);
     const px = input.pointer.x;
     const py = input.pointer.y;
 
@@ -147,16 +189,13 @@ export class MenuUI {
    * @param {number} height
    * @param {import('../levels/LevelManager.js').LevelManager} levelManager
    */
-  renderMenu(ctx, width, height, levelManager) {
-    const { palette } = GameConfig;
-
+  renderMenu(ctx, width, height, levelManager, settingsState = null) {
     if (this.subScreen === 'SETTINGS') {
-      this._renderModalPanel(ctx, width, height, 'STUDIO SETTINGS', [
-        'Audio & Accessibility preferences are configurable in-game.',
-        'Controls: [Click / Tab] Select Screw • [A/D or ←/→] Rotate',
-        'Alignment: [W/S or ↑/↓] Tilt Screw • [P] Pause • [R] Restart'
-      ]);
-      this._renderButtonList(ctx, this.getButtons(width, height, 'MENU', levelManager));
+      this._renderModalPanel(ctx, width, height, 'STUDIO SETTINGS & CONTROLS', [
+        'Controls: [Click/Tab] Select Screw • [A/D or ←/→] Spin • [W/S or ↑/↓] Align',
+        'Click or press Enter on any option below to adjust audio & motion:'
+      ], 210, 390);
+      this._renderButtonList(ctx, this.getButtons(width, height, 'MENU', levelManager, settingsState));
       return;
     }
 
@@ -279,12 +318,30 @@ export class MenuUI {
     ctx.restore();
   }
 
-  _renderModalPanel(ctx, width, height, heading, lines) {
+  /**
+   * Renders the interactive Pause overlay with Resume, Restart, Level Select, and Menu buttons.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} width
+   * @param {number} height
+   * @param {import('../levels/LevelManager.js').LevelManager} levelManager
+   */
+  renderPauseOverlay(ctx, width, height, levelManager) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(30, 25, 21, 0.48)';
+    ctx.fillRect(0, 0, width, height);
+    this._renderModalPanel(ctx, width, height, 'STUDIO PAUSED', [
+      'Simulation & temperature cycles are suspended.'
+    ], 220, 340);
+    this._renderButtonList(ctx, this.getButtons(width, height, 'PAUSED', levelManager));
+    ctx.restore();
+  }
+
+  _renderModalPanel(ctx, width, height, heading, lines, customY = 260, customH = 260) {
     const { palette } = GameConfig;
     const boxW = 680;
-    const boxH = 260;
+    const boxH = customH;
     const boxX = (width - boxW) * 0.5;
-    const boxY = 260;
+    const boxY = customY;
 
     ctx.save();
     ctx.fillStyle = 'rgba(244, 232, 207, 0.96)';

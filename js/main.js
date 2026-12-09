@@ -178,7 +178,7 @@ function renderLevelSelect(ctx, width, height, levelManager) {
 /**
  * Draws the active view based on GameState.
  */
-function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, input, elapsed) {
+function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, input, elapsed) {
   const width = renderer.logicalWidth;
   const height = renderer.logicalHeight;
 
@@ -216,7 +216,12 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
       ctx.font = '16px Georgia, "Palatino Linotype", serif';
       ctx.fillText('Preparing Parchment Studio…', centerX, height - 86);
     } else {
-      menuUI.renderMenu(ctx, width, height, levelManager);
+      menuUI.renderMenu(ctx, width, height, levelManager, {
+        muted: audio.muted,
+        masterVolume: audio.masterVolume,
+        effectsVolume: audio.effectsVolume,
+        reducedMotion: animator.reducedMotion
+      });
     }
   } else if (state === GAME_STATES.LEVEL_SELECT) {
     studio.renderBackdrop(ctx, 0);
@@ -261,15 +266,7 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
     });
 
     if (state === GAME_STATES.PAUSED) {
-      renderStateOverlay(
-        ctx,
-        width,
-        height,
-        'STUDIO PAUSED',
-        gameState.statusMessage || 'Resume to continue operating the Archimedes rigs.',
-        'Press P or ESC to Resume • R to Restart • M for Menu',
-        PALETTE.antiqueBronze
-      );
+      menuUI.renderPauseOverlay(ctx, width, height, levelManager);
     } else if (state === GAME_STATES.WIN) {
       const nextHint = levelManager.hasNextLevel()
         ? 'SPACE / N: Next Level • R: Replay • L: Scrolls • M: Menu'
@@ -450,17 +447,27 @@ function initializeApplication() {
         }
       }
 
-      effects.update(dt);
-      animator.update(dt, temperature.value);
+      if (gameState.current !== GAME_STATES.PAUSED) {
+        effects.update(dt);
+        animator.update(dt, temperature.value);
+      }
 
       if (gameState.current === GAME_STATES.MENU) {
+        const settingsState = {
+          muted: audio.muted,
+          masterVolume: audio.masterVolume,
+          effectsVolume: audio.effectsVolume,
+          reducedMotion: animator.reducedMotion
+        };
         const action = menuUI.handleInput(
           renderer.logicalWidth,
           renderer.logicalHeight,
           'MENU',
           levelManager,
-          input
+          input,
+          settingsState
         );
+        if (action) audio.playMenuClick();
         if (action === 'play') {
           startLevel(1);
         } else if (action === 'continue') {
@@ -476,6 +483,17 @@ function initializeApplication() {
         } else if (action === 'credits') {
           menuUI.subScreen = 'CREDITS';
           menuUI.focusedIndex = 0;
+        } else if (action === 'toggle-sound') {
+          audio.setMuted(!audio.muted);
+        } else if (action === 'cycle-master') {
+          const next = (Math.round(audio.masterVolume * 4) + 1) % 5;
+          audio.setMasterVolume(next * 0.25);
+        } else if (action === 'cycle-effects') {
+          const next = (Math.round(audio.effectsVolume * 4) + 1) % 5;
+          audio.setEffectsVolume(next * 0.25);
+        } else if (action === 'toggle-motion') {
+          animator.reducedMotion = !animator.reducedMotion;
+          effects.enabled = !animator.reducedMotion;
         } else if (action === 'close-subscreen' || (menuUI.subScreen && input.wasKeyPressed('Escape'))) {
           menuUI.subScreen = null;
           menuUI.focusedIndex = 0;
@@ -514,7 +532,29 @@ function initializeApplication() {
           startLevel(4);
         }
       } else if (gameState.isSimulating || gameState.current === GAME_STATES.PAUSED) {
+        if (gameState.current === GAME_STATES.PAUSED) {
+          const pauseAction = menuUI.handleInput(
+            renderer.logicalWidth,
+            renderer.logicalHeight,
+            'PAUSED',
+            levelManager,
+            input
+          );
+          if (pauseAction) audio.playMenuClick();
+          if (pauseAction === 'resume') {
+            gameState.togglePause();
+          } else if (pauseAction === 'restart') {
+            startLevel(levelManager.currentIndex);
+          } else if (pauseAction === 'level-select') {
+            menuUI.focusedIndex = 0;
+            gameState.transition(GAME_STATES.LEVEL_SELECT);
+          } else if (pauseAction === 'main-menu') {
+            menuUI.focusedIndex = 0;
+            gameState.transition(GAME_STATES.MENU);
+          }
+        }
         if (input.wasKeyPressed('KeyP') || input.wasKeyPressed('Escape')) {
+          menuUI.focusedIndex = 0;
           gameState.togglePause();
         } else if (input.wasKeyPressed('KeyR')) {
           startLevel(levelManager.currentIndex);
@@ -546,7 +586,7 @@ function initializeApplication() {
       input.endFrame();
     },
     (ctx, _dt, elapsed) => {
-      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, input, elapsed);
+      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, input, elapsed);
     }
   );
 
