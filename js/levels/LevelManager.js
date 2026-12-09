@@ -306,6 +306,37 @@ export class LevelManager {
   }
 
   /**
+   * Exports persistent campaign progress.
+   * @returns {{ unlockedMaxIndex: number, completedLevels: Array<number> }}
+   */
+  exportProgress() {
+    return {
+      unlockedMaxIndex: this._unlockedMaxIndex,
+      completedLevels: Array.from(this._completedLevels).sort((a, b) => a - b)
+    };
+  }
+
+  /**
+   * Restores persistent campaign progress.
+   * @param {{ unlockedMaxIndex?: number, completedLevels?: Array<number> }} data
+   */
+  importProgress(data) {
+    if (!data || typeof data !== 'object') return;
+    this._completedLevels = new Set(
+      Array.isArray(data.completedLevels) ? data.completedLevels : []
+    );
+    this._unlockedMaxIndex = Math.max(1, Math.min(4, Number(data.unlockedMaxIndex) || 1));
+  }
+
+  /**
+   * Resets campaign unlock and completion progress to initial defaults.
+   */
+  resetProgress() {
+    this._completedLevels.clear();
+    this._unlockedMaxIndex = 1;
+  }
+
+  /**
    * Returns true if a registered level follows the current level.
    * @returns {boolean}
    */

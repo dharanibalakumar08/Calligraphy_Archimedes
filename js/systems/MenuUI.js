@@ -85,18 +85,27 @@ export class MenuUI {
         {
           id: 'cycle-name',
           label: 'Change Studio Title',
-          x: width * 0.5 - 230,
+          x: width * 0.5 - 260,
           y: height - 150,
-          w: 210,
+          w: 165,
+          h: 42,
+          enabled: true
+        },
+        {
+          id: 'reset-progress',
+          label: 'Reset Progress',
+          x: width * 0.5 - 82,
+          y: height - 150,
+          w: 165,
           h: 42,
           enabled: true
         },
         {
           id: 'close-subscreen',
           label: 'Back to Menu',
-          x: width * 0.5 + 20,
+          x: width * 0.5 + 95,
           y: height - 150,
-          w: 210,
+          w: 165,
           h: 42,
           enabled: true
         }
@@ -294,18 +303,27 @@ export class MenuUI {
         {
           id: 'cycle-name',
           label: 'Change Studio Title',
-          x: width * 0.5 - 230,
+          x: width * 0.5 - 260,
           y: height - 150,
-          w: 210,
+          w: 165,
+          h: 42,
+          enabled: true
+        },
+        {
+          id: 'reset-progress',
+          label: 'Reset Progress',
+          x: width * 0.5 - 82,
+          y: height - 150,
+          w: 165,
           h: 42,
           enabled: true
         },
         {
           id: 'close-subscreen',
           label: 'Back to Menu',
-          x: width * 0.5 + 20,
+          x: width * 0.5 + 95,
           y: height - 150,
-          w: 210,
+          w: 165,
           h: 42,
           enabled: true
         }

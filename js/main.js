@@ -22,6 +22,7 @@ import { AudioManager } from './systems/AudioManager.js';
 import { EffectsManager } from './systems/EffectsManager.js';
 import { IntroSequence } from './systems/IntroSequence.js';
 import { ProfileManager } from './systems/ProfileManager.js';
+import { SaveManager } from './systems/SaveManager.js';
 import { Level0, TRAINING_STEPS } from './levels/Level0.js';
 import { Level1 } from './levels/Level1.js';
 import { Level2 } from './levels/Level2.js';
@@ -337,10 +338,46 @@ function initializeApplication() {
   const effects = new EffectsManager();
   const intro = new IntroSequence();
   const profile = new ProfileManager();
+  const saveManager = new SaveManager();
   const settings = {
     showGrid: true,
     feedbackMessage: '',
     feedbackTimer: 0
+  };
+
+  // Restore persisted campaign, profile, and settings if available
+  const saved = saveManager.load();
+  if (saved) {
+    levelManager.importProgress(saved.campaign);
+    profile.displayName = saved.profile.displayName;
+    profile.trainingCompleted = saved.profile.trainingCompleted;
+    profile.totalParcelsDelivered = saved.profile.totalParcelsDelivered;
+    profile.bestTimes = { ...saved.profile.bestTimes };
+    audio.setMuted(saved.settings.muted);
+    audio.setMasterVolume(saved.settings.masterVolume);
+    audio.setEffectsVolume(saved.settings.effectsVolume);
+    animator.reducedMotion = saved.settings.reducedMotion;
+    effects.enabled = !saved.settings.reducedMotion;
+    settings.showGrid = saved.settings.showGrid;
+  }
+
+  const persistProgress = () => {
+    saveManager.save({
+      campaign: levelManager.exportProgress(),
+      profile: {
+        displayName: profile.displayName,
+        trainingCompleted: profile.trainingCompleted,
+        totalParcelsDelivered: profile.totalParcelsDelivered,
+        bestTimes: { ...profile.bestTimes }
+      },
+      settings: {
+        muted: audio.muted,
+        masterVolume: audio.masterVolume,
+        effectsVolume: audio.effectsVolume,
+        reducedMotion: animator.reducedMotion,
+        showGrid: settings.showGrid
+      }
+    });
   };
   let lastTempPhase = temperature.phase;
 
@@ -419,6 +456,7 @@ function initializeApplication() {
               audio.playDelivery();
               effects.spawnDeliveryEffect(parcel.x, parcel.y);
               profile.recordParcelDelivered();
+              persistProgress();
             },
             onHazardHitParcel: (parcel) => {
               audio.playInkSplash();
@@ -453,6 +491,7 @@ function initializeApplication() {
             lvl.resultLocked = true;
             levelManager.markCurrentLevelComplete();
             profile.recordLevelCompletion(lvl.index, gameState.stateElapsed);
+            persistProgress();
             audio.playWin();
             effects.spawnWinCelebration(renderer.logicalWidth * 0.5, renderer.logicalHeight * 0.4);
             const campaignMsg = lvl.index === 0
@@ -530,6 +569,12 @@ function initializeApplication() {
           menuUI.focusedIndex = 0;
         } else if (action === 'cycle-name') {
           profile.cycleDisplayName();
+          persistProgress();
+        } else if (action === 'reset-progress') {
+          levelManager.resetProgress();
+          profile.reset();
+          saveManager.clear();
+          persistProgress();
         } else if (action === 'settings') {
           menuUI.subScreen = 'SETTINGS';
           menuUI.focusedIndex = 0;
@@ -575,6 +620,7 @@ function initializeApplication() {
           settings.feedbackMessage = 'Default Settings Restored';
           settings.feedbackTimer = 2.2;
         } else if (action === 'close-subscreen' || (menuUI.subScreen && input.wasKeyPressed('Escape'))) {
+          persistProgress();
           menuUI.subScreen = null;
           menuUI.focusedIndex = 0;
         } else if (!menuUI.subScreen) {
@@ -689,7 +735,7 @@ function initializeApplication() {
     `[${GAME_META.gameId}] ${GAME_META.title} initialized in state ${gameState.current}.`
   );
 
-  return { renderer, gameState, input, physics, levelManager, temperature, menuUI, hudUI, audio, effects, intro, profile, settings, startLevel };
+  return { renderer, gameState, input, physics, levelManager, temperature, menuUI, hudUI, audio, effects, intro, profile, saveManager, settings, startLevel };
 }
 
 if (document.readyState === 'loading') {
