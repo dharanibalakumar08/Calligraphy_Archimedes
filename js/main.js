@@ -345,6 +345,11 @@ function initializeApplication() {
   const input = new InputManager(canvas, (cx, cy) => renderer.clientToLogical(cx, cy));
   input.attach();
 
+  let transitionFade = 0;
+  gameState.subscribe(() => {
+    transitionFade = 0.55;
+  });
+
   const startLevel = (index) => {
     if (!levelManager.hasLevel(index) || !levelManager.isLevelUnlocked(index)) {
       return false;
@@ -458,6 +463,10 @@ function initializeApplication() {
       if (gameState.current !== GAME_STATES.PAUSED) {
         effects.update(dt);
         animator.update(dt, temperature.value);
+      }
+      menuUI.updateAnimations(dt);
+      if (transitionFade > 0) {
+        transitionFade = Math.max(0, transitionFade - dt * 2.4);
       }
 
       if (gameState.current === GAME_STATES.INTRO) {
@@ -608,6 +617,12 @@ function initializeApplication() {
     },
     (ctx, _dt, elapsed) => {
       renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, intro, input, elapsed);
+      if (transitionFade > 0) {
+        ctx.save();
+        ctx.fillStyle = `rgba(244, 232, 207, ${transitionFade})`;
+        ctx.fillRect(0, 0, renderer.logicalWidth, renderer.logicalHeight);
+        ctx.restore();
+      }
     }
   );
 

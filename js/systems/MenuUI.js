@@ -12,10 +12,32 @@ import { LEVEL_CATALOG } from '../levels/LevelManager.js';
 
 export class MenuUI {
   constructor() {
-    this.subScreen = null; // null | 'SETTINGS' | 'CREDITS'
+    this.subScreen = null; // null | 'SETTINGS' | 'CREDITS' | 'PROFILE'
     this.focusedIndex = 0;
     this.hoveredAction = null;
     this._buttons = [];
+    this._hoverProgress = new Map();
+    this._clickPulse = 0;
+    this._animTime = 0;
+  }
+
+  /**
+   * Advances animated hover transitions and click feedback.
+   * @param {number} dt
+   */
+  updateAnimations(dt) {
+    if (dt <= 0) return;
+    this._animTime += dt;
+    if (this._clickPulse > 0) {
+      this._clickPulse = Math.max(0, this._clickPulse - dt * 4);
+    }
+    for (let i = 0; i < this._buttons.length; i += 1) {
+      const b = this._buttons[i];
+      const target = (this.hoveredAction === b.id || i === this.focusedIndex) && b.enabled ? 1 : 0;
+      const cur = this._hoverProgress.get(b.id) ?? 0;
+      const next = cur + (target - cur) * Math.min(1, dt * 12);
+      this._hoverProgress.set(b.id, next);
+    }
   }
 
   /**
@@ -161,6 +183,7 @@ export class MenuUI {
         this.hoveredAction = b.id;
         this.focusedIndex = i;
         if (input.pointer.justPressed && b.enabled) {
+          this._clickPulse = 1;
           return b.id;
         }
       }
@@ -174,6 +197,7 @@ export class MenuUI {
       } else if (input.wasKeyPressed('Enter')) {
         const focused = this._buttons[this.focusedIndex];
         if (focused && focused.enabled) {
+          this._clickPulse = 1;
           return focused.id;
         }
       }
@@ -301,20 +325,35 @@ export class MenuUI {
   _renderSingleButton(ctx, b, isFocused) {
     const { palette } = GameConfig;
     const isHot = this.hoveredAction === b.id || isFocused;
+    const anim = this._hoverProgress.get(b.id) ?? (isHot ? 1 : 0);
+    const lift = anim * 2.5;
+    const padX = anim * 4;
 
     ctx.save();
-    ctx.fillStyle = isHot ? palette.parchmentLight : 'rgba(244, 232, 207, 0.88)';
-    ctx.fillRect(b.x, b.y, b.w, b.h);
+    // Subtle parchment drop shadow
+    ctx.fillStyle = `rgba(30, 25, 21, ${0.12 + anim * 0.12})`;
+    ctx.fillRect(b.x - padX + 3, b.y - lift + 4, b.w + padX * 2, b.h);
+
+    ctx.fillStyle = isHot ? palette.parchmentLight : 'rgba(244, 232, 207, 0.9)';
+    ctx.fillRect(b.x - padX, b.y - lift, b.w + padX * 2, b.h);
 
     ctx.strokeStyle = isHot ? palette.waterBlue : palette.antiqueBronze;
     ctx.lineWidth = isHot ? 2.5 : 1.8;
-    ctx.strokeRect(b.x, b.y, b.w, b.h);
+    ctx.strokeRect(b.x - padX, b.y - lift, b.w + padX * 2, b.h);
+
+    // Bronze seal indicator on focused/hovered button
+    if (anim > 0.15) {
+      ctx.fillStyle = palette.waterBlue;
+      ctx.beginPath();
+      ctx.arc(b.x - padX + 14, b.y - lift + b.h * 0.5, 4 * anim, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isHot ? palette.waterBlue : palette.inkBlack;
     ctx.font = 'bold 16px Georgia, "Palatino Linotype", serif';
-    ctx.fillText(b.label, b.x + b.w * 0.5, b.y + b.h * 0.5);
+    ctx.fillText(b.label, b.x + b.w * 0.5, b.y - lift + b.h * 0.5);
     ctx.restore();
   }
 
