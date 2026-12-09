@@ -17,6 +17,7 @@ import { EnvironmentAnimator } from './environment/EnvironmentAnimator.js';
 import { TemperatureSystem, TEMPERATURE_PHASES } from './environment/TemperatureSystem.js';
 import { LevelManager } from './levels/LevelManager.js';
 import { MenuUI } from './systems/MenuUI.js';
+import { HudUI } from './systems/HudUI.js';
 import { Level0, TRAINING_STEPS } from './levels/Level0.js';
 import { Level1 } from './levels/Level1.js';
 import { Level2 } from './levels/Level2.js';
@@ -175,7 +176,7 @@ function renderLevelSelect(ctx, width, height, levelManager) {
 /**
  * Draws the active view based on GameState.
  */
-function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, input, elapsed) {
+function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, input, elapsed) {
   const width = renderer.logicalWidth;
   const height = renderer.logicalHeight;
 
@@ -244,124 +245,17 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
 
     animator.renderAtmosphere(ctx);
 
-    // Studio HUD Header
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = PALETTE.inkBlack;
-    ctx.font = 'bold 19px Georgia, "Palatino Linotype", serif';
-    ctx.fillText(lvl ? lvl.name : `${GAME_META.title} — Level ${gameState.currentLevelIndex}`, 56, 60);
-
-    const objStatus = levelManager.getObjectiveStatus();
-    ctx.fillStyle = PALETTE.waterBlue;
-    ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
-    ctx.fillText(
-      `Delivered: ${objStatus.delivered}/${objStatus.required} • Supply: ${objStatus.remainingSupply} • Lost: ${objStatus.lostParcels}`,
-      56,
-      84
-    );
-
-    if (lvl) {
-      const activeScrew = lvl.screws.find((s) => s.id === input.selectedId) || lvl.screws[0];
-      if (activeScrew) {
-        ctx.fillStyle = activeScrew.isAligned ? PALETTE.inkSoft : '#9b3d26';
-        ctx.font = '13px Georgia, "Palatino Linotype", serif';
-        const alignLabel = activeScrew.isAligned ? 'ALIGNED' : 'MISALIGNED (W/S to tilt)';
-        ctx.fillText(
-          `${activeScrew.label} • Spin: ${activeScrew.angularVelocity.toFixed(2)} rad/s • ${alignLabel}`,
-          56,
-          106
-        );
-      }
-
-      // Objective & controls bar at bottom of studio
-      ctx.textAlign = 'center';
-      ctx.fillStyle = PALETTE.inkSoft;
-      ctx.font = 'italic 14px Georgia, "Palatino Linotype", serif';
-      ctx.fillText(lvl.objectiveText, width * 0.5, height - 66);
-
-      ctx.fillStyle = PALETTE.mutedBrown;
-      ctx.font = '12px Georgia, "Palatino Linotype", serif';
-      ctx.fillText(
-        'Controls: [Click/Tab] Select Screw • [A/D or ←/→] Rotate • [W/S or ↑/↓] Align • [P] Pause • [R] Restart',
-        width * 0.5,
-        height - 46
-      );
-
-      // Interactive Training Studio banner & highlight ring
-      if (lvl.isTutorial && typeof lvl.tutorialStepIndex === 'number') {
-        const step = TRAINING_STEPS[Math.min(lvl.tutorialStepIndex, TRAINING_STEPS.length - 1)];
-        if (step) {
-          if (step.highlight) {
-            const pulse = 0.5 + 0.5 * Math.sin(elapsed * 4.5);
-            ctx.save();
-            ctx.strokeStyle = `rgba(43, 109, 140, ${0.45 + pulse * 0.4})`;
-            ctx.lineWidth = 3;
-            ctx.setLineDash([8, 5]);
-            ctx.beginPath();
-            ctx.arc(step.highlight.x, step.highlight.y, step.highlight.radius + pulse * 6, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-          }
-
-          ctx.save();
-          const boxW = 660;
-          const boxH = 58;
-          const boxX = (width - boxW) * 0.5;
-          const boxY = 120;
-          ctx.fillStyle = 'rgba(244, 232, 207, 0.94)';
-          ctx.fillRect(boxX, boxY, boxW, boxH);
-          ctx.strokeStyle = PALETTE.waterBlue;
-          ctx.lineWidth = 2;
-          ctx.strokeRect(boxX, boxY, boxW, boxH);
-
-          ctx.textAlign = 'center';
-          ctx.fillStyle = PALETTE.waterBlue;
-          ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
-          ctx.fillText(`${step.title} (${lvl.tutorialStepIndex + 1}/${TRAINING_STEPS.length})`, width * 0.5, boxY + 19);
-
-          ctx.fillStyle = PALETTE.inkBlack;
-          ctx.font = '13px Georgia, "Palatino Linotype", serif';
-          ctx.fillText(step.instruction, width * 0.5, boxY + 41);
-          ctx.restore();
-        }
-      }
-    }
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = PALETTE.mutedBrown;
-    ctx.font = '14px Georgia, "Palatino Linotype", serif';
-    const fpsText = renderer.fps > 0 ? `${renderer.fps} FPS` : 'Stabilizing…';
-    ctx.fillText(`STATE: ${state} • ${fpsText}`, width - 56, 60);
-
-    if (temperature.enabled) {
-      const tempInfo = temperature.getDisplayData();
-      ctx.fillStyle =
-        tempInfo.phase === TEMPERATURE_PHASES.EXPANSION
-          ? '#b85c24'
-          : tempInfo.phase === TEMPERATURE_PHASES.CONTRACTION
-            ? PALETTE.waterBlue
-            : PALETTE.mutedBrown;
-      ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
-      ctx.fillText(`TEMP: ${tempInfo.celsius}°C • ${tempInfo.label}`, width - 56, 84);
-
-      // Compact thermal gauge bar
-      const barW = 140;
-      const barH = 6;
-      const barX = width - 56 - barW;
-      const barY = 98;
-      ctx.fillStyle = 'rgba(92, 71, 56, 0.2)';
-      ctx.fillRect(barX, barY, barW, barH);
-      const norm = (tempInfo.value + 1) * 0.5;
-      ctx.fillStyle = tempInfo.value >= 0 ? '#b85c24' : PALETTE.waterBlue;
-      ctx.fillRect(barX, barY, barW * norm, barH);
-      ctx.strokeStyle = PALETTE.inkBlack;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(barX, barY, barW, barH);
-    } else {
-      ctx.fillStyle = PALETTE.mutedBrown;
-      ctx.font = '13px Georgia, "Palatino Linotype", serif';
-      ctx.fillText('TEMP: 25°C • Stable Studio', width - 56, 84);
-    }
+    hudUI.render(ctx, {
+      width,
+      height,
+      state,
+      fps: renderer.fps,
+      level: lvl,
+      objectiveStatus: levelManager.getObjectiveStatus(),
+      selectedScrewId: input.selectedId,
+      temperature,
+      elapsed
+    });
 
     if (state === GAME_STATES.PAUSED) {
       renderStateOverlay(
@@ -428,6 +322,7 @@ function initializeApplication() {
     levelDefinitions: [Level0, Level1, Level2, Level3, Level4]
   });
   const menuUI = new MenuUI();
+  const hudUI = new HudUI();
 
   const renderer = new Renderer(canvas, {
     logicalWidth: GameConfig.canvas.logicalWidth,
@@ -617,7 +512,7 @@ function initializeApplication() {
       input.endFrame();
     },
     (ctx, _dt, elapsed) => {
-      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, input, elapsed);
+      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, input, elapsed);
     }
   );
 
