@@ -68,6 +68,11 @@ body {
   width: 100%;
   height: 100%;
   background-color: var(--parchment-light);
+  outline: none;
+}
+
+#game-canvas:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--water-blue);
 }
 
 #loading-banner {

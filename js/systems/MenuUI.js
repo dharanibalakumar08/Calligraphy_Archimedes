@@ -19,6 +19,8 @@ export class MenuUI {
     this._hoverProgress = new Map();
     this._clickPulse = 0;
     this._animTime = 0;
+    this.lockedNotice = '';
+    this._lockedNoticeTimer = 0;
   }
 
   /**
@@ -30,6 +32,12 @@ export class MenuUI {
     this._animTime += dt;
     if (this._clickPulse > 0) {
       this._clickPulse = Math.max(0, this._clickPulse - dt * 4);
+    }
+    if (this._lockedNoticeTimer > 0) {
+      this._lockedNoticeTimer = Math.max(0, this._lockedNoticeTimer - dt);
+      if (this._lockedNoticeTimer === 0) {
+        this.lockedNotice = '';
+      }
     }
     for (let i = 0; i < this._buttons.length; i += 1) {
       const b = this._buttons[i];
@@ -223,9 +231,15 @@ export class MenuUI {
       if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) {
         this.hoveredAction = b.id;
         this.focusedIndex = i;
-        if (input.pointer.justPressed && b.enabled) {
-          this._clickPulse = 1;
-          return b.id;
+        if (input.pointer.justPressed) {
+          if (b.enabled) {
+            this._clickPulse = 1;
+            return b.id;
+          }
+          if (b.entry) {
+            this.lockedNotice = `Complete Level ${Math.max(1, b.entry.index - 1)} first to unlock ${b.entry.name}.`;
+            this._lockedNoticeTimer = 2.6;
+          }
         }
       }
     }
@@ -366,11 +380,10 @@ export class MenuUI {
 
     ctx.fillStyle = palette.waterBlue;
     ctx.font = 'bold 14px Georgia, "Palatino Linotype", serif';
-    ctx.fillText(
-      `Campaign Progress: ${completedMain}/4 Studios Completed (${pct}%) • Click or press 0–4`,
-      width * 0.5,
-      122
-    );
+    const subPrompt = this.lockedNotice
+      ? `🔒 ${this.lockedNotice}`
+      : `Campaign Progress: ${completedMain}/4 Studios Completed (${pct}%) • ↑/↓ + Enter or Click`;
+    ctx.fillText(subPrompt, width * 0.5, 122);
 
     // Campaign progress bar
     const pW = 280;
@@ -535,6 +548,16 @@ export class MenuUI {
     ctx.strokeStyle = isHot ? palette.waterBlue : palette.antiqueBronze;
     ctx.lineWidth = isHot ? 2.5 : 1.8;
     ctx.strokeRect(b.x - padX, b.y - lift, b.w + padX * 2, b.h);
+
+    // Accessible dashed keyboard-focus ring
+    if (isFocused) {
+      ctx.save();
+      ctx.strokeStyle = palette.inkBlack;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(b.x - padX - 3, b.y - lift - 3, b.w + padX * 2 + 6, b.h + 6);
+      ctx.restore();
+    }
 
     // Bronze seal indicator on focused/hovered button
     if (anim > 0.15) {
