@@ -13,6 +13,19 @@ export class AudioManager {
     this.effectsVolume = 0.8;
     this._ctx = null;
     this._lastScrewTickTime = 0;
+    this._lastWaterLiftTime = 0;
+    this._lastDeliveryTime = 0;
+    this._lastInkSplashTime = 0;
+    this._lastAlignmentTime = 0;
+  }
+
+  /**
+   * Suspends the Web Audio context when the game pauses or loses visibility.
+   */
+  suspend() {
+    if (this._ctx && this._ctx.state === 'running' && typeof this._ctx.suspend === 'function') {
+      this._ctx.suspend().catch(() => {});
+    }
   }
 
   /**
@@ -94,10 +107,27 @@ export class AudioManager {
   }
 
   playWaterLift() {
+    const nowMs = Date.now();
+    if (nowMs - this._lastWaterLiftTime < 220) return;
+    this._lastWaterLiftTime = nowMs;
     this._playTone(340, 540, 0.11, 'sine', 0.16);
   }
 
+  playAlignmentChime() {
+    const nowMs = Date.now();
+    if (nowMs - this._lastAlignmentTime < 300) return;
+    this._lastAlignmentTime = nowMs;
+    this._playTone(587.33, 740, 0.12, 'triangle', 0.14);
+  }
+
+  playRestart() {
+    this._playTone(392, 261.63, 0.14, 'triangle', 0.16);
+  }
+
   playDelivery() {
+    const nowMs = Date.now();
+    if (nowMs - this._lastDeliveryTime < 140) return;
+    this._lastDeliveryTime = nowMs;
     this._playTone(440, 660, 0.14, 'sine', 0.24);
     setTimeout(() => this._playTone(660, 880, 0.18, 'sine', 0.22), 70);
   }
@@ -111,6 +141,9 @@ export class AudioManager {
   }
 
   playInkSplash() {
+    const nowMs = Date.now();
+    if (nowMs - this._lastInkSplashTime < 180) return;
+    this._lastInkSplashTime = nowMs;
     this._playTone(190, 75, 0.18, 'sawtooth', 0.22);
   }
 

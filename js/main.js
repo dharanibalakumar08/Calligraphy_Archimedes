@@ -469,8 +469,14 @@ function initializeApplication() {
         );
 
         const activeScrew = lvl.screws.find((s) => s.id === input.selectedId);
-        if (activeScrew && Math.abs(activeScrew.angularVelocity) > 0.6) {
-          audio.playScrewTick(Math.abs(activeScrew.angularVelocity) / activeScrew.maxAngularSpeed);
+        if (activeScrew) {
+          if (Math.abs(activeScrew.angularVelocity) > 0.6) {
+            audio.playScrewTick(Math.abs(activeScrew.angularVelocity) / activeScrew.maxAngularSpeed);
+          }
+          if (activeScrew.isAligned && !activeScrew._wasAligned) {
+            audio.playAlignmentChime();
+          }
+          activeScrew._wasAligned = activeScrew.isAligned;
         }
 
         const status = levelManager.getObjectiveStatus();
@@ -672,6 +678,7 @@ function initializeApplication() {
           if (pauseAction === 'resume') {
             gameState.togglePause();
           } else if (pauseAction === 'restart') {
+            audio.playRestart();
             startLevel(levelManager.currentIndex);
           } else if (pauseAction === 'level-select') {
             menuUI.focusedIndex = 0;
@@ -685,6 +692,7 @@ function initializeApplication() {
           menuUI.focusedIndex = 0;
           gameState.togglePause();
         } else if (input.wasKeyPressed('KeyR')) {
+          audio.playRestart();
           startLevel(levelManager.currentIndex);
         } else if (input.wasKeyPressed('KeyL')) {
           gameState.transition(GAME_STATES.LEVEL_SELECT);
@@ -695,6 +703,7 @@ function initializeApplication() {
         if ((input.wasKeyPressed('Space') || input.wasKeyPressed('KeyN')) && levelManager.hasNextLevel()) {
           startLevel(levelManager.currentIndex + 1);
         } else if (input.wasKeyPressed('KeyR')) {
+          audio.playRestart();
           startLevel(levelManager.currentIndex);
         } else if (input.wasKeyPressed('KeyL')) {
           gameState.transition(GAME_STATES.LEVEL_SELECT);
