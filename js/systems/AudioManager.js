@@ -79,6 +79,13 @@ export class AudioManager {
     this._playTone(520, 680, 0.07, 'triangle', 0.18);
   }
 
+  playIntroChime() {
+    const notes = [293.66, 369.99, 440, 587.33];
+    notes.forEach((freq, idx) => {
+      setTimeout(() => this._playTone(freq, freq * 1.01, 0.35, 'sine', 0.15), idx * 140);
+    });
+  }
+
   playScrewTick(speedRatio = 0.5) {
     const nowMs = Date.now();
     if (nowMs - this._lastScrewTickTime < 160) return;

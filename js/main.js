@@ -20,6 +20,7 @@ import { MenuUI } from './systems/MenuUI.js';
 import { HudUI } from './systems/HudUI.js';
 import { AudioManager } from './systems/AudioManager.js';
 import { EffectsManager } from './systems/EffectsManager.js';
+import { IntroSequence } from './systems/IntroSequence.js';
 import { Level0, TRAINING_STEPS } from './levels/Level0.js';
 import { Level1 } from './levels/Level1.js';
 import { Level2 } from './levels/Level2.js';
@@ -178,12 +179,18 @@ function renderLevelSelect(ctx, width, height, levelManager) {
 /**
  * Draws the active view based on GameState.
  */
-function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, input, elapsed) {
+function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, intro, input, elapsed) {
   const width = renderer.logicalWidth;
   const height = renderer.logicalHeight;
 
   ctx.save();
   const state = gameState.current;
+
+  if (state === GAME_STATES.INTRO) {
+    intro.render(ctx, width, height);
+    ctx.restore();
+    return;
+  }
 
   if (state === GAME_STATES.LOADING || state === GAME_STATES.MENU) {
     studio.renderBackdrop(ctx, 0);
@@ -325,6 +332,7 @@ function initializeApplication() {
   const hudUI = new HudUI();
   const audio = new AudioManager();
   const effects = new EffectsManager();
+  const intro = new IntroSequence();
   let lastTempPhase = temperature.phase;
 
   const renderer = new Renderer(canvas, {
@@ -452,7 +460,20 @@ function initializeApplication() {
         animator.update(dt, temperature.value);
       }
 
-      if (gameState.current === GAME_STATES.MENU) {
+      if (gameState.current === GAME_STATES.INTRO) {
+        if (
+          input.wasKeyPressed('Space') ||
+          input.wasKeyPressed('Enter') ||
+          input.wasKeyPressed('Escape') ||
+          input.pointer.justPressed
+        ) {
+          intro.skip();
+          audio.playMenuClick();
+        }
+        if (intro.update(dt, audio)) {
+          gameState.transition(GAME_STATES.MENU, { message: 'Studio Ready' });
+        }
+      } else if (gameState.current === GAME_STATES.MENU) {
         const settingsState = {
           muted: audio.muted,
           masterVolume: audio.masterVolume,
@@ -586,12 +607,12 @@ function initializeApplication() {
       input.endFrame();
     },
     (ctx, _dt, elapsed) => {
-      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, input, elapsed);
+      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, intro, input, elapsed);
     }
   );
 
   renderer.start();
-  gameState.transition(GAME_STATES.MENU, { message: 'Studio Ready' });
+  gameState.transition(GAME_STATES.INTRO, { message: 'Opening Parchment Studio' });
 
   if (loadingBanner) {
     window.requestAnimationFrame(() => {
@@ -603,7 +624,7 @@ function initializeApplication() {
     `[${GAME_META.gameId}] ${GAME_META.title} initialized in state ${gameState.current}.`
   );
 
-  return { renderer, gameState, input, physics, levelManager, temperature, menuUI, hudUI, audio, effects, startLevel };
+  return { renderer, gameState, input, physics, levelManager, temperature, menuUI, hudUI, audio, effects, intro, startLevel };
 }
 
 if (document.readyState === 'loading') {
