@@ -27,6 +27,8 @@ export class ParchmentStudio {
     this.mounts = Array.isArray(options.mounts) ? options.mounts : [];
 
     this._paperFibers = this._generatePaperFibers(56);
+    this._cachedGradient = null;
+    this._cachedGradientCtx = null;
   }
 
   /**
@@ -97,19 +99,23 @@ export class ParchmentStudio {
     const w = this.width;
     const h = this.height;
 
-    const bgGradient = ctx.createRadialGradient(
-      w * 0.5,
-      h * 0.45,
-      w * 0.08,
-      w * 0.5,
-      h * 0.5,
-      w * 0.72
-    );
-    bgGradient.addColorStop(0, palette.parchmentLight);
-    bgGradient.addColorStop(0.68, palette.parchmentBase);
-    bgGradient.addColorStop(1, palette.parchmentEdge);
+    if (!this._cachedGradient || this._cachedGradientCtx !== ctx) {
+      const bgGradient = ctx.createRadialGradient(
+        w * 0.5,
+        h * 0.45,
+        w * 0.08,
+        w * 0.5,
+        h * 0.5,
+        w * 0.72
+      );
+      bgGradient.addColorStop(0, palette.parchmentLight);
+      bgGradient.addColorStop(0.68, palette.parchmentBase);
+      bgGradient.addColorStop(1, palette.parchmentEdge);
+      this._cachedGradient = bgGradient;
+      this._cachedGradientCtx = ctx;
+    }
 
-    ctx.fillStyle = bgGradient;
+    ctx.fillStyle = this._cachedGradient;
     ctx.fillRect(0, 0, w, h);
 
     // Subtle temperature wash (warm amber on expansion, cool slate on contraction)

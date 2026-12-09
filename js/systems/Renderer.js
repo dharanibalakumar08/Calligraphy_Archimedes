@@ -51,6 +51,11 @@ export class Renderer {
 
     this._boundFrame = this._frame.bind(this);
     this._boundResize = this.resize.bind(this);
+    this._boundVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        this._lastTimestamp = 0;
+      }
+    };
 
     this.resize();
   }
@@ -123,6 +128,9 @@ export class Renderer {
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('resize', this._boundResize);
     }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', this._boundVisibility);
+    }
 
     this.resize();
     this._rafId = window.requestAnimationFrame(this._boundFrame);
@@ -144,6 +152,9 @@ export class Renderer {
 
     if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
       window.removeEventListener('resize', this._boundResize);
+    }
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('visibilitychange', this._boundVisibility);
     }
   }
 

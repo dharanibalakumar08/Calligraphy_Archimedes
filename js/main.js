@@ -736,6 +736,16 @@ function initializeApplication() {
   renderer.start();
   gameState.transition(GAME_STATES.INTRO, { message: 'Opening Parchment Studio' });
 
+  // Auto-pause active simulation if the browser tab loses visibility
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && gameState.isSimulating) {
+        gameState.togglePause();
+        audio.suspend();
+      }
+    });
+  }
+
   if (loadingBanner) {
     window.requestAnimationFrame(() => {
       loadingBanner.classList.add('is-ready');
