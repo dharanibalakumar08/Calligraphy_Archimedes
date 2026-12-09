@@ -43,6 +43,20 @@ Align and rotate the Archimedes screw-pumps in each parchment studio to lift the
 
 ---
 
+## Enhanced Experience & Interface Features
+
+- **Cinematic Introduction:** Animated parchment scroll unroll, calligraphy brush-stroke title reveal, bronze Archimedes screw illustration, subtle water droplet animation, and skip option (`Space`, `Enter`, `Escape`, or click).
+- **Enhanced Main Menu & Transitions:** Parchment-themed layout with smooth screen transitions, animated hover states, tactile click feedback, and full keyboard/mouse navigation.
+- **Interactive Settings:** Real-time controls for Master Volume, Sound Effects, Visual Effects, Gameplay Hints, Audio Mute, and Progress Reset, persisted in `localStorage`.
+- **Campaign Scrolls (Level Selection):** Displays all five levels with difficulty indicators, unlock state, best scores, and best completion times.
+- **Interactive Training Studio (Level 0):** Guided 6-step onboarding with live HUD step banners and visual callouts.
+- **Player Profile & Progress:** Tracks levels completed, total water parcels delivered, best times, and ink hazards survived.
+- **Persistent Save & Resume:** Automatically records campaign progress and active level state so players can continue where they left off.
+- **Enhanced Visuals & Procedural Audio:** Multi-layered water ripple and ink spill effects, thermal shimmer, subtle mechanical screw rotation SFX, water parcel lift/delivery chimes, and mute/tab-visibility audio suspension.
+- **Accessibility & Performance:** High-contrast keyboard focus rings, clear locked-level notices, responsive `16:9` scaling, cached background gradients, and automatic pause when the browser tab is hidden.
+
+---
+
 ## Technology Stack
 
 - **HTML5 & CSS3** — Semantic viewport shell and parchment-framed responsive `16:9` stage.
@@ -70,9 +84,12 @@ CALLIGRAPHY ARCHIMEDES/
 │   │   ├── GameState.js
 │   │   ├── HudUI.js
 │   │   ├── InputManager.js
+│   │   ├── IntroSequence.js
 │   │   ├── MenuUI.js
 │   │   ├── PhysicsEngine.js
-│   │   └── Renderer.js
+│   │   ├── ProfileManager.js
+│   │   ├── Renderer.js
+│   │   └── SaveManager.js
 │   ├── entities/
 │   │   ├── ArchimedesScrew.js
 │   │   ├── InkHazard.js
@@ -117,7 +134,9 @@ node tests/qa_suite.mjs
 
 ---
 
-## Known Limitations
+## Browser Compatibility & Known Limitations
 
+- **Supported Browsers:** Modern desktop browsers with HTML5 Canvas, ES Modules, `localStorage`, and Web Audio API support (Chrome, Edge, Firefox, Safari).
 - Designed for desktop browser viewports with keyboard and mouse input; touch-only mobile controls are not implemented.
 - Audio synthesis relies on the browser Web Audio API and begins after the first user interaction.
+- Campaign saves, player profile stats, and settings are stored locally in browser `localStorage` without a remote backend.

@@ -18,6 +18,9 @@ import { Level1 } from '../js/levels/Level1.js';
 import { Level2 } from '../js/levels/Level2.js';
 import { Level3 } from '../js/levels/Level3.js';
 import { Level4 } from '../js/levels/Level4.js';
+import { IntroSequence } from '../js/systems/IntroSequence.js';
+import { ProfileManager } from '../js/systems/ProfileManager.js';
+import { SaveManager } from '../js/systems/SaveManager.js';
 
 function assert(condition, message) {
   if (!condition) {
@@ -111,7 +114,37 @@ assert(studio.width === 1280 && studio.height === 720, 'Studio logical size 1280
 const collisions = new CollisionSystem();
 assert(collisions.circleIntersectsCircle(0, 0, 10, 15, 0, 10), 'Circle collision works');
 
-// 2. Verify all 5 levels end-to-end
+// 2. Verify Enhanced Systems (Master Prompt 4)
+const intro = new IntroSequence();
+intro.reset();
+assert(!intro.completed, 'Intro starts active');
+intro.skip();
+assert(intro.completed, 'Intro skip completes sequence');
+
+const profile = new ProfileManager();
+profile.recordParcelDelivered();
+profile.recordParcelDelivered();
+profile.recordParcelDelivered();
+profile.recordLevelCompletion(1, 12.5);
+assert(profile.totalParcelsDelivered === 3, 'Profile records water delivered');
+assert(profile.bestTimes[1] === 12.5, 'Profile records best level time');
+
+const store = new Map();
+const mockStorage = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: (k) => store.delete(k)
+};
+const saveMgr = new SaveManager(mockStorage);
+const validated = saveMgr.validateSaveData({
+  version: 1,
+  savedAt: '2026-12-10T00:00:00Z',
+  campaign: { unlockedMaxIndex: 2, completedLevels: [1] },
+  profile: { bestTimes: { 1: 12.5 } }
+});
+assert(validated && validated.campaign.unlockedMaxIndex === 2, 'SaveManager validates campaign progress');
+
+// 3. Verify all 5 levels end-to-end
 for (const def of [Level0, Level1, Level2, Level3, Level4]) {
   const result = runLevelBot(def);
   assert(result.isComplete, `${def.name} failed QA completion (delivered=${result.delivered}/${result.required})`);
