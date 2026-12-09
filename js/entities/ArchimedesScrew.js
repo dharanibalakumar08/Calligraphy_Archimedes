@@ -295,6 +295,20 @@ export class ArchimedesScrew {
     ctx.fillRect(-halfLen - 4, -r - 2, 8, r * 2 + 4);
     ctx.fillRect(halfLen - 4, -r - 2, 8, r * 2 + 4);
 
+    // Rotating bronze gear-tooth ring around pivot hub (driven by spinPhase)
+    ctx.save();
+    ctx.rotate(this.spinPhase * this.liftSpinSign);
+    ctx.strokeStyle = palette.antiqueBronze;
+    ctx.lineWidth = 2;
+    for (let g = 0; g < 6; g += 1) {
+      const ga = (g / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ga) * 10, Math.sin(ga) * 10);
+      ctx.lineTo(Math.cos(ga) * 14, Math.sin(ga) * 14);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     // Central pivot hub
     ctx.beginPath();
     ctx.arc(0, 0, 10, 0, Math.PI * 2);

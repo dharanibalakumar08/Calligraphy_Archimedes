@@ -114,6 +114,21 @@ export class WaterParcel {
     ctx.save();
     const bob = Math.sin(this.age * 6) * 0.8;
 
+    // Subtle motion wake when flowing or lifting
+    const speed = Math.hypot(this.vx, this.vy);
+    if (speed > 20 || this.state === PARCEL_STATES.IN_SCREW) {
+      ctx.beginPath();
+      ctx.arc(
+        this.x - (this.vx / (speed || 1)) * 6,
+        this.y + bob - (this.vy / (speed || 1)) * 6,
+        this.radius * 0.65,
+        0,
+        Math.PI * 2
+      );
+      ctx.fillStyle = 'rgba(107, 179, 209, 0.35)';
+      ctx.fill();
+    }
+
     // Outer ink-edged water droplet
     ctx.beginPath();
     ctx.arc(this.x, this.y + bob, this.radius, 0, Math.PI * 2);

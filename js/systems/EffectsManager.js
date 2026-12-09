@@ -45,6 +45,25 @@ export class EffectsManager {
   }
 
   /**
+   * Emits a subtle thermal wave ring on expansion/contraction phase transitions.
+   * @param {number} x
+   * @param {number} y
+   * @param {boolean} isExpansion
+   */
+  spawnThermalPulse(x, y, isExpansion) {
+    if (!this.enabled) return;
+    this._rings.push({
+      x,
+      y,
+      radius: 14,
+      maxRadius: 68,
+      life: 0.65,
+      maxLife: 0.65,
+      color: isExpansion ? '#b85c24' : GameConfig.palette.waterBlue
+    });
+  }
+
+  /**
    * Emits a celebratory bronze-and-water burst on level completion.
    * @param {number} x
    * @param {number} y

@@ -429,8 +429,10 @@ function initializeApplication() {
         if (temperature.enabled && temperature.phase !== lastTempPhase) {
           if (temperature.phase === TEMPERATURE_PHASES.EXPANSION) {
             audio.playThermalShift(true);
+            effects.spawnThermalPulse(renderer.logicalWidth - 160, 82, true);
           } else if (temperature.phase === TEMPERATURE_PHASES.CONTRACTION) {
             audio.playThermalShift(false);
+            effects.spawnThermalPulse(renderer.logicalWidth - 160, 82, false);
           }
           lastTempPhase = temperature.phase;
         }

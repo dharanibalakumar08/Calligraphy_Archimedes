@@ -171,6 +171,12 @@ export class EnvironmentAnimator {
         ctx.moveTo(rx - ux * 5, ry - uy * 5);
         ctx.lineTo(rx + ux * 5, ry + uy * 5);
         ctx.stroke();
+
+        // Subtle meniscus wave dot
+        ctx.globalAlpha = 0.32;
+        ctx.beginPath();
+        ctx.arc(rx - uy * 3, ry + ux * 3, 1.5, 0, Math.PI * 2);
+        ctx.stroke();
       }
     }
 
