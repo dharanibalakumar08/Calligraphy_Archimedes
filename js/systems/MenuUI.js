@@ -51,23 +51,31 @@ export class MenuUI {
    */
   getButtons(width, height, view, levelManager, settingsState = null) {
     if (this.subScreen === 'SETTINGS') {
-      const s = settingsState || { muted: false, masterVolume: 0.7, effectsVolume: 0.8, reducedMotion: false };
-      const btnW = 320;
-      const startY = 300;
-      const gap = 10;
+      const s = settingsState || {
+        muted: false,
+        masterVolume: 0.7,
+        effectsVolume: 0.8,
+        reducedMotion: false,
+        showGrid: true
+      };
+      const btnW = 360;
+      const startY = 278;
+      const gap = 8;
       const items = [
         { id: 'toggle-sound', label: `Sound Effects: ${s.muted ? 'OFF (Muted)' : 'ON'}` },
-        { id: 'cycle-master', label: `Master Volume: ${Math.round(s.masterVolume * 100)}%` },
-        { id: 'cycle-effects', label: `Effects Volume: ${Math.round(s.effectsVolume * 100)}%` },
+        { id: 'master-slider', label: `Master Volume: ${Math.round(s.masterVolume * 100)}%`, sliderValue: s.masterVolume },
+        { id: 'effects-slider', label: `Effects Volume: ${Math.round(s.effectsVolume * 100)}%`, sliderValue: s.effectsVolume },
         { id: 'toggle-motion', label: `Animations: ${s.reducedMotion ? 'Reduced' : 'Full'}` },
-        { id: 'close-subscreen', label: 'Back to Menu' }
+        { id: 'toggle-grid', label: `Drafting Grid: ${s.showGrid ? 'Visible' : 'Hidden'}` },
+        { id: 'restore-defaults', label: 'Restore Default Settings' },
+        { id: 'close-subscreen', label: 'Save & Back to Menu' }
       ];
       return items.map((item, idx) => ({
         ...item,
         x: width * 0.5 - btnW * 0.5,
-        y: startY + idx * (40 + gap),
+        y: startY + idx * (36 + gap),
         w: btnW,
-        h: 40,
+        h: 36,
         enabled: true
       }));
     }
@@ -190,14 +198,25 @@ export class MenuUI {
     }
 
     if (this._buttons.length > 0) {
+      const focused = this._buttons[this.focusedIndex];
+      if (focused && typeof focused.sliderValue === 'number') {
+        if (input.wasKeyPressed('ArrowLeft') || input.wasKeyPressed('KeyA')) {
+          return `${focused.id}:dec`;
+        }
+        if (input.wasKeyPressed('ArrowRight') || input.wasKeyPressed('KeyD')) {
+          return `${focused.id}:inc`;
+        }
+      }
       if (input.wasKeyPressed('ArrowDown') || input.wasKeyPressed('KeyS')) {
         this.focusedIndex = (this.focusedIndex + 1) % this._buttons.length;
       } else if (input.wasKeyPressed('ArrowUp') || input.wasKeyPressed('KeyW')) {
         this.focusedIndex = (this.focusedIndex - 1 + this._buttons.length) % this._buttons.length;
       } else if (input.wasKeyPressed('Enter')) {
-        const focused = this._buttons[this.focusedIndex];
         if (focused && focused.enabled) {
           this._clickPulse = 1;
+          if (typeof focused.sliderValue === 'number') {
+            return `${focused.id}:inc`;
+          }
           return focused.id;
         }
       }
@@ -215,10 +234,10 @@ export class MenuUI {
    */
   renderMenu(ctx, width, height, levelManager, settingsState = null) {
     if (this.subScreen === 'SETTINGS') {
+      const feedback = settingsState?.feedbackMessage || 'Controls: [Click/Tab] Select • [A/D] Rotate • [W/S] Align • [P] Pause';
       this._renderModalPanel(ctx, width, height, 'STUDIO SETTINGS & CONTROLS', [
-        'Controls: [Click/Tab] Select Screw • [A/D or ←/→] Spin • [W/S or ↑/↓] Align',
-        'Click or press Enter on any option below to adjust audio & motion:'
-      ], 210, 390);
+        feedback
+      ], 195, 435);
       this._renderButtonList(ctx, this.getButtons(width, height, 'MENU', levelManager, settingsState));
       return;
     }
@@ -352,8 +371,19 @@ export class MenuUI {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isHot ? palette.waterBlue : palette.inkBlack;
-    ctx.font = 'bold 16px Georgia, "Palatino Linotype", serif';
-    ctx.fillText(b.label, b.x + b.w * 0.5, b.y - lift + b.h * 0.5);
+    ctx.font = 'bold 15px Georgia, "Palatino Linotype", serif';
+    if (typeof b.sliderValue === 'number') {
+      ctx.fillText(b.label, b.x + b.w * 0.5, b.y - lift + b.h * 0.34);
+      const barW = b.w - 60;
+      const barX = b.x + 30;
+      const barY = b.y - lift + b.h * 0.72;
+      ctx.fillStyle = 'rgba(92, 71, 56, 0.22)';
+      ctx.fillRect(barX, barY, barW, 5);
+      ctx.fillStyle = palette.waterBlue;
+      ctx.fillRect(barX, barY, barW * Math.max(0, Math.min(1, b.sliderValue)), 5);
+    } else {
+      ctx.fillText(b.label, b.x + b.w * 0.5, b.y - lift + b.h * 0.5);
+    }
     ctx.restore();
   }
 

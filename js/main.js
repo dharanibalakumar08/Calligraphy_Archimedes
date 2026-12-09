@@ -179,7 +179,7 @@ function renderLevelSelect(ctx, width, height, levelManager) {
 /**
  * Draws the active view based on GameState.
  */
-function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, intro, input, elapsed) {
+function renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, intro, settings, input, elapsed) {
   const width = renderer.logicalWidth;
   const height = renderer.logicalHeight;
 
@@ -227,7 +227,9 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
         muted: audio.muted,
         masterVolume: audio.masterVolume,
         effectsVolume: audio.effectsVolume,
-        reducedMotion: animator.reducedMotion
+        reducedMotion: animator.reducedMotion,
+        showGrid: settings.showGrid,
+        feedbackMessage: settings.feedbackTimer > 0 ? settings.feedbackMessage : ''
       });
     }
   } else if (state === GAME_STATES.LEVEL_SELECT) {
@@ -237,7 +239,7 @@ function renderStage(ctx, renderer, gameState, studio, animator, temperature, le
     menuUI.renderLevelSelect(ctx, width, height, levelManager);
   } else {
     const lvl = levelManager.activeLevel;
-    studio.render(ctx, { showDraftingGrid: true, temperatureValue: animator.temperatureValue });
+    studio.render(ctx, { showDraftingGrid: settings.showGrid, temperatureValue: animator.temperatureValue });
     animator.renderChannelRipples(ctx, studio.channels);
 
     if (lvl) {
@@ -333,6 +335,11 @@ function initializeApplication() {
   const audio = new AudioManager();
   const effects = new EffectsManager();
   const intro = new IntroSequence();
+  const settings = {
+    showGrid: true,
+    feedbackMessage: '',
+    feedbackTimer: 0
+  };
   let lastTempPhase = temperature.phase;
 
   const renderer = new Renderer(canvas, {
@@ -468,6 +475,9 @@ function initializeApplication() {
       if (transitionFade > 0) {
         transitionFade = Math.max(0, transitionFade - dt * 2.4);
       }
+      if (settings.feedbackTimer > 0) {
+        settings.feedbackTimer = Math.max(0, settings.feedbackTimer - dt);
+      }
 
       if (gameState.current === GAME_STATES.INTRO) {
         if (
@@ -487,7 +497,9 @@ function initializeApplication() {
           muted: audio.muted,
           masterVolume: audio.masterVolume,
           effectsVolume: audio.effectsVolume,
-          reducedMotion: animator.reducedMotion
+          reducedMotion: animator.reducedMotion,
+          showGrid: settings.showGrid,
+          feedbackMessage: settings.feedbackTimer > 0 ? settings.feedbackMessage : ''
         };
         const action = menuUI.handleInput(
           renderer.logicalWidth,
@@ -515,15 +527,42 @@ function initializeApplication() {
           menuUI.focusedIndex = 0;
         } else if (action === 'toggle-sound') {
           audio.setMuted(!audio.muted);
-        } else if (action === 'cycle-master') {
-          const next = (Math.round(audio.masterVolume * 4) + 1) % 5;
-          audio.setMasterVolume(next * 0.25);
-        } else if (action === 'cycle-effects') {
-          const next = (Math.round(audio.effectsVolume * 4) + 1) % 5;
-          audio.setEffectsVolume(next * 0.25);
+          settings.feedbackMessage = audio.muted ? 'Audio Muted' : 'Audio Enabled';
+          settings.feedbackTimer = 2.0;
+        } else if (action === 'master-slider' || action === 'master-slider:inc' || action === 'master-slider:dec') {
+          const delta = action === 'master-slider:dec' ? -0.1 : 0.1;
+          const next = action === 'master-slider'
+            ? (Math.round(audio.masterVolume * 4) + 1) % 5 * 0.25
+            : Math.max(0, Math.min(1, audio.masterVolume + delta));
+          audio.setMasterVolume(next);
+          settings.feedbackMessage = `Master Volume: ${Math.round(audio.masterVolume * 100)}%`;
+          settings.feedbackTimer = 2.0;
+        } else if (action === 'effects-slider' || action === 'effects-slider:inc' || action === 'effects-slider:dec') {
+          const delta = action === 'effects-slider:dec' ? -0.1 : 0.1;
+          const next = action === 'effects-slider'
+            ? (Math.round(audio.effectsVolume * 4) + 1) % 5 * 0.25
+            : Math.max(0, Math.min(1, audio.effectsVolume + delta));
+          audio.setEffectsVolume(next);
+          settings.feedbackMessage = `Effects Volume: ${Math.round(audio.effectsVolume * 100)}%`;
+          settings.feedbackTimer = 2.0;
         } else if (action === 'toggle-motion') {
           animator.reducedMotion = !animator.reducedMotion;
           effects.enabled = !animator.reducedMotion;
+          settings.feedbackMessage = `Animations: ${animator.reducedMotion ? 'Reduced' : 'Full'}`;
+          settings.feedbackTimer = 2.0;
+        } else if (action === 'toggle-grid') {
+          settings.showGrid = !settings.showGrid;
+          settings.feedbackMessage = `Drafting Grid: ${settings.showGrid ? 'Visible' : 'Hidden'}`;
+          settings.feedbackTimer = 2.0;
+        } else if (action === 'restore-defaults') {
+          audio.setMuted(false);
+          audio.setMasterVolume(0.7);
+          audio.setEffectsVolume(0.8);
+          animator.reducedMotion = false;
+          effects.enabled = true;
+          settings.showGrid = true;
+          settings.feedbackMessage = 'Default Settings Restored';
+          settings.feedbackTimer = 2.2;
         } else if (action === 'close-subscreen' || (menuUI.subScreen && input.wasKeyPressed('Escape'))) {
           menuUI.subScreen = null;
           menuUI.focusedIndex = 0;
@@ -616,7 +655,7 @@ function initializeApplication() {
       input.endFrame();
     },
     (ctx, _dt, elapsed) => {
-      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, intro, input, elapsed);
+      renderStage(ctx, renderer, gameState, studio, animator, temperature, levelManager, menuUI, hudUI, effects, audio, intro, settings, input, elapsed);
       if (transitionFade > 0) {
         ctx.save();
         ctx.fillStyle = `rgba(244, 232, 207, ${transitionFade})`;
@@ -639,7 +678,7 @@ function initializeApplication() {
     `[${GAME_META.gameId}] ${GAME_META.title} initialized in state ${gameState.current}.`
   );
 
-  return { renderer, gameState, input, physics, levelManager, temperature, menuUI, hudUI, audio, effects, intro, startLevel };
+  return { renderer, gameState, input, physics, levelManager, temperature, menuUI, hudUI, audio, effects, intro, settings, startLevel };
 }
 
 if (document.readyState === 'loading') {
